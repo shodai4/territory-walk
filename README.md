@@ -43,6 +43,8 @@
 ├── app-core.js             # 起動・トースト通知・陣営（チーム）・テーマ・DOM初期化
 ├── app-map.js              # 地図・グリッド・プライバシーゾーン・他プレイヤーの陣地同期・スキン／地図テーマ
 ├── app-stats.js            # 戦績モーダル・ランキング（週間／通算）・週間リザルト
+├── app-battle.js           # 今週の戦況詳細・週明けの結果表（前週の最終結果）
+├── app-team.js            # 週替わりチーム配属（月曜0時の抽選）と新シーズン通知
 ├── app-actions.js          # Pro・ポスター書き出し・デバッグ（D-Pad／仮想散歩）・現在地ボタン
 ├── app-menus.js            # ルール／陣営／MENU モーダル・はじめのゲート・引き継ぎコード
 ├── app-geolocation.js      # 位置情報（Web測位・ネイティブ測位・バックグラウンド測位）
@@ -74,8 +76,8 @@
 （`index.html` の `<script>` 順 = `scripts/build.js` のコピー順。最後の `app.js` が `TerritoryWalkApp` を完成させて起動します）。
 
 ```
-app-config → app-core → app-map → app-stats → app-actions
-           → app-menus → app-geolocation → app-marking → app-tracking → app-gameplay → app.js
+app-config → app-core → app-map → app-stats → app-battle → app-team
+           → app-actions → app-menus → app-geolocation → app-marking → app-tracking → app-gameplay → app.js
 ```
 
 新しいメソッドは役割に合うファイルへ追加してください。`CONFIG` は `app-config.js` の1か所だけです。

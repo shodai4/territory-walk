@@ -39,6 +39,32 @@ function chooseBalancedTeam(counts) {
     return black < white ? 'black' : 'white';
 }
 
+/**
+ * ISO週（月曜はじまり）の 'YYYY-Www' を返す（純粋関数）。
+ * Asia/Tokyo の壁時計で数える。タイルの週・ランキングの週・チーム配属の週は
+ * すべてこの1つの計算に揃える（週の境目がズレると、配属だけ先に変わってしまう）。
+ * @param {Date} [date] 省略時は現在時刻
+ * @returns {string}
+ */
+function computeIsoWeekId(date) {
+    const base = date instanceof Date ? date : new Date();
+    const jstString = base.toLocaleString('en-US', { timeZone: 'Asia/Tokyo' });
+    const jstDate = new Date(jstString);
+
+    // Target Thursday in current week to calculate ISO week number
+    const target = new Date(jstDate.valueOf());
+    const dayNum = (jstDate.getDay() + 6) % 7; // Monday = 0, Sunday = 6
+    target.setDate(target.getDate() - dayNum + 3);
+
+    const firstThursday = new Date(target.getFullYear(), 0, 4);
+    const firstThursdayDayNum = (firstThursday.getDay() + 6) % 7;
+    firstThursday.setDate(firstThursday.getDate() - firstThursdayDayNum + 3);
+
+    const weekNum = Math.round(((target - firstThursday) / 86400000 - 3) / 7) + 1;
+
+    return `${target.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
+}
+
 class SupabaseManager {
     constructor() {
         this.client = null;
@@ -63,23 +89,7 @@ class SupabaseManager {
      * e.g., "2026-W46"
      */
     getCurrentWeekId() {
-        // Convert current time to Asia/Tokyo timezone
-        const now = new Date();
-        const jstString = now.toLocaleString('en-US', { timeZone: 'Asia/Tokyo' });
-        const jstDate = new Date(jstString);
-
-        // Target Thursday in current week to calculate ISO week number
-        const target = new Date(jstDate.valueOf());
-        const dayNum = (jstDate.getDay() + 6) % 7; // Monday = 0, Sunday = 6
-        target.setDate(target.getDate() - dayNum + 3);
-
-        const firstThursday = new Date(target.getFullYear(), 0, 4);
-        const firstThursdayDayNum = (firstThursday.getDay() + 6) % 7;
-        firstThursday.setDate(firstThursday.getDate() - firstThursdayDayNum + 3);
-
-        const weekNum = Math.round(((target - firstThursday) / 86400000 - 3) / 7) + 1;
-        
-        return `${target.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
+        return computeIsoWeekId(new Date());
     }
 
     /**
@@ -461,6 +471,7 @@ if (typeof module !== 'undefined' && module.exports) {
         SupabaseManager,
         parseContentRangeTotal,
         chooseBalancedTeam,
+        computeIsoWeekId,
         SUPABASE_URL,
         SUPABASE_ANON_KEY
     };

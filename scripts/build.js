@@ -34,6 +34,7 @@ const ASSETS_TO_COPY = [
     'app-map.js',
     'app-stats.js',
     'app-battle.js',
+    'app-team.js',
     'app-actions.js',
     'app-menus.js',
     'app-geolocation.js',

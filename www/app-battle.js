@@ -423,11 +423,12 @@ class TerritoryWalkAppBattle extends TerritoryWalkAppStats {
      *   - tw_last_seen_week が未設定（引き継ぎ・再インストール・設定の入れ替え）でも、
      *     前週に対戦データがあれば出す
      *   - 同じ週で何度呼ばれてもモーダルは重ねない（shownWeek ガード＋表示中の確認）
+     * @returns {Promise<boolean>} 結果表を出すところまで進んだか（出す予約をしたら true）
      */
     async checkWeeklyResetResult() {
-        if (!this.supabaseManager || !this.statsManager) return;
+        if (!this.supabaseManager || !this.statsManager) return false;
         const currentWeek = this.supabaseManager.getCurrentWeekId();
-        if (!currentWeek) return;
+        if (!currentWeek) return false;
         const lastSeen = localStorage.getItem('tw_last_seen_week');
 
         let targetWeek = null;
@@ -438,7 +439,7 @@ class TerritoryWalkAppBattle extends TerritoryWalkAppStats {
                 : localStorage.getItem('territory_rules_seen_v1') != null;
             if (!rulesSeen) {
                 localStorage.setItem('tw_last_seen_week', currentWeek);
-                return;
+                return false;
             }
 
             const previousWeek = typeof this.getPreviousWeekId === 'function' ? this.getPreviousWeekId(currentWeek) : null;
@@ -456,27 +457,28 @@ class TerritoryWalkAppBattle extends TerritoryWalkAppStats {
             if (!previousWeek || previousTiles === 0) {
                 // 前週に誰の記録も無ければ出すものは無い
                 localStorage.setItem('tw_last_seen_week', currentWeek);
-                return;
+                return false;
             }
             targetWeek = previousWeek;
         } else if (lastSeen !== currentWeek) {
             // New week has arrived!
             targetWeek = lastSeen;
         } else {
-            return;
+            return false;
         }
 
         // 同じ週の結果表は1回だけ（復帰のたびに重ねない）
-        if (this.weeklyResultShownWeek === targetWeek) return;
+        if (this.weeklyResultShownWeek === targetWeek) return false;
         const modal = document.getElementById('weekly-result-modal');
         if (modal && modal.classList && !modal.classList.contains('hidden')) {
             this.weeklyResultShownWeek = targetWeek;
-            return;
+            return true;
         }
         this.weeklyResultShownWeek = targetWeek;
         setTimeout(() => {
             this.showWeeklyResultModal(false, targetWeek);
         }, 1000);
+        return true;
     }
 
     async showWeeklyResultModal(isManual = false, targetWeek = null) {

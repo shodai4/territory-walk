@@ -227,19 +227,24 @@ test('未設定: 前週の取得に失敗しても落ちず、今週を見たも
  * ------------------------------------------------------------------ */
 
 test('配線: 起動時・フォアグラウンド復帰・週跨ぎのカウントダウンから確認される', () => {
-    assert.match(readAppFile('app-core.js'), /this\.checkWeeklyResetResult\(\);/, '起動時に確認する');
+    // 起動・復帰・月曜0時は「チームの抽選し直し → 先週の結果表」を handleWeekChange がまとめて行う
+    assert.match(readAppFile('app-core.js'), /this\.handleWeekChange\(\);/, '起動時に確認する');
 
     const tracking = readAppFile('app-tracking.js');
     const visibilityBlock = tracking.slice(tracking.indexOf("document.addEventListener('visibilitychange'"));
-    assert.match(visibilityBlock.slice(0, 2500), /checkWeeklyResetResult\(\)/, '復帰時に確認する');
+    assert.match(visibilityBlock.slice(0, 2500), /handleWeekChange\(\)/, '復帰時に確認する');
     assert.ok(
-        (tracking.match(/checkWeeklyResetResult\(\)/g) || []).length >= 2,
+        (tracking.match(/handleWeekChange\(\)/g) || []).length >= 2,
         'appStateChange（ネイティブ復帰）でも確認する'
     );
 
     const gameplay = readAppFile('app-gameplay.js');
     assert.match(gameplay, /countdownWeekId/, 'カウントダウンで週の切り替わりを見る');
-    assert.match(gameplay, /checkWeeklyResetResult\(\)/, '週が変わったら結果表を確認する');
+    assert.match(gameplay, /handleWeekChange\(\)/, '週が変わったら結果表を確認する');
+
+    const team = readAppFile('app-team.js');
+    assert.match(team, /applyWeeklyTeamReset\(\)/, '週明けはチームを抽選し直す');
+    assert.match(team, /await this\.checkWeeklyResetResult\(\)/, '結果表の表示も同じ入口から行う');
 });
 
 test('配線: 結果表モーダルは0時またぎの表示に使う要素が揃っている', () => {

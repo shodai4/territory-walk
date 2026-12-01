@@ -400,6 +400,11 @@ class TerritoryWalkAppMenus extends TerritoryWalkAppActions {
             (writes.remove || []).forEach((key) => { try { localStorage.removeItem(key); } catch (e) { /* ignore */ } });
         }
 
+        // 引き継いだチームは「今週の配属」として控える（引き継ぎ直後に週明けの抽選で変わらないように）。
+        // 前の持ち主の「新シーズン通知」が端末に残っていれば消す。
+        if (typeof this.stampTeamWeek === 'function') this.stampTeamWeek(this.currentTeamWeekId());
+        if (typeof this.clearPendingTeamResetNotice === 'function') this.clearPendingTeamResetNotice();
+
         // Keychain（Web は localStorage）にも同じIDを控え、再起動後も同じIDで再開できるようにする
         try {
             if (typeof TWIdentity !== 'undefined' && TWIdentity && typeof TWIdentity.persist === 'function') {

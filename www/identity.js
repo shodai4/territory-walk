@@ -12,6 +12,8 @@
  * ■ 何を保存するか
  *   tw_user_id      匿名ユーザーID（territory_users の主キー）
  *   player_team     所属チーム（black / white）
+ *   player_team_week そのチームが「何週の配属」か（ISO週 'YYYY-Www'・月曜はじまり JST）
+ *                  週が変わるとアプリが黒・白を抽選し直す（app-team.js の applyWeeklyTeamReset）
  *   tw_nickname     自分で設定した表示名（未設定なら空）
  *   tw_transfer_code 引き継ぎコード（機種変更で新しい端末に入力するコード）
  *
@@ -26,6 +28,9 @@
 const TW_IDENTITY_STORAGE_KEYS = {
     userId: 'tw_user_id',
     team: 'player_team',
+    // 配属週の控えは端末内（localStorage）だけ。Keychain には入れない:
+    // 再インストール直後は、Keychain から戻ったチームを「今週の配属」として扱い、次の週から抽選する。
+    teamWeek: 'player_team_week',
     nickname: 'tw_nickname',
     transferCode: 'tw_transfer_code'
 };

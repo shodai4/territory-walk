@@ -7,6 +7,7 @@
  * このファイルは全体の土台（コンストラクタと共通UI）を持つ。
  * メソッドの中身は分割前と同一（挙動・保存データ・DOM 操作は変えない）。
  */
+
 class TerritoryWalkAppCore {
     constructor() {
         this.map = null;
@@ -146,7 +147,12 @@ class TerritoryWalkAppCore {
         }
 
         // Check Season / Weekly Reset Result
-        this.checkWeeklyResetResult();
+        // （週明けはチームの抽選し直しもここで行う。結果表と通知が重ならない順番は handleWeekChange が持つ）
+        if (typeof this.handleWeekChange === 'function') {
+            this.handleWeekChange();
+        } else {
+            this.checkWeeklyResetResult();
+        }
 
         // 他プレイヤーの陣地のポーリング（画面が見えている間だけ動く）
         this.startRemoteTilesPolling();
@@ -252,7 +258,11 @@ class TerritoryWalkAppCore {
                     if (el.classList.contains('hidden')) {
                         // モーダルが閉じられたら少し間を置いて溜まっていたキューを順次表示
                         setTimeout(() => {
-                            if (!this.isAnyModalOpen()) this.flushToastQueue();
+                            if (!this.isAnyModalOpen()) {
+                                this.flushToastQueue();
+                                // 週明けの結果表が閉じたら、待たせていた新シーズン通知を出す
+                                if (typeof this.flushTeamResetNotice === 'function') this.flushTeamResetNotice();
+                            }
                         }, 250);
                     } else {
                         // メニューを優先: モーダルが開いたら表示中のトーストを退ける
@@ -425,6 +435,10 @@ class TerritoryWalkAppCore {
             localStorage.setItem('player_team', savedTeam);
         }
         this.currentTeam = savedTeam;
+        // いまのチームを「今週の配属」として控える。
+        // 旧版（player_team_week が無い端末）はいまのチームを今週の配属として引き継ぎ、
+        // 次の週から抽選し直す（起動直後にいきなり陣営が変わる驚きを避ける）。
+        this.stampTeamWeek(this.currentTeamWeekId());
         this.applyTheme();
         this.updateTeamStatusUI();
         // チーム決定画面が既に開いている場合（初回起動で通信を待たずに進んだ場合）は描き直す
@@ -492,6 +506,7 @@ class TerritoryWalkAppCore {
         return {
             userId: 'tw_user_id',
             team: 'player_team',
+            teamWeek: 'player_team_week',
             nickname: 'tw_nickname',
             transferCode: 'tw_transfer_code'
         };

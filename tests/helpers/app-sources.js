@@ -19,6 +19,7 @@ const APP_SOURCE_FILES = [
     'app-map.js',
     'app-stats.js',
     'app-battle.js',
+    'app-team.js',
     'app-actions.js',
     'app-menus.js',
     'app-geolocation.js',

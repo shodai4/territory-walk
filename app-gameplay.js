@@ -580,12 +580,7 @@ class TerritoryWalkAppGameplay extends TerritoryWalkAppTracking {
         if (btnDebugSetBlack) {
             btnDebugSetBlack.addEventListener('click', () => {
                 if (!this.debugEnabled) return;
-                this.currentTeam = 'black';
-                localStorage.setItem('player_team', 'black');
-                this.applyTheme();
-                if (this.statsManager) this.statsManager.syncUserProfileImmediate();
-                if (this.gridManager) this.gridManager.redrawTiles();
-                this.updateScoreUI();
+                this.setTeam('black', { week: this.currentTeamWeekId() });
                 this.showToast('【デバッグ】Black陣営に変更しました');
             });
         }
@@ -594,12 +589,7 @@ class TerritoryWalkAppGameplay extends TerritoryWalkAppTracking {
         if (btnDebugSetWhite) {
             btnDebugSetWhite.addEventListener('click', () => {
                 if (!this.debugEnabled) return;
-                this.currentTeam = 'white';
-                localStorage.setItem('player_team', 'white');
-                this.applyTheme();
-                if (this.statsManager) this.statsManager.syncUserProfileImmediate();
-                if (this.gridManager) this.gridManager.redrawTiles();
-                this.updateScoreUI();
+                this.setTeam('white', { week: this.currentTeamWeekId() });
                 this.showToast('【デバッグ】White陣営に変更しました');
             });
         }
@@ -681,16 +671,20 @@ class TerritoryWalkAppGameplay extends TerritoryWalkAppTracking {
         console.log('[Debug] Territory reset result:', res);
     }
 
+    /**
+     * デバッグ: 新シーズンの配属通知（team-reset-modal）の見た目を確かめる。
+     * 実際のチーム・保存値は変えない（次に週明けの抽選が走るときまで影響なし）。
+     */
     showTeamResetPreviewModal() {
         const modal = document.getElementById('team-reset-modal');
         if (!modal) return;
 
-        const nextTeam = this.currentTeam === 'black' ? 'White (白)' : 'Black (黒)';
-        const teamBadge = document.getElementById('reset-preview-team-name');
-        if (teamBadge) {
-            teamBadge.textContent = nextTeam;
-            teamBadge.className = this.currentTeam === 'black' ? 'font-bold text-white font-mono text-sm' : 'font-bold text-zinc-300 font-mono text-sm';
-        }
+        this.renderTeamResetNotice({
+            team: this.currentTeam === 'black' ? 'white' : 'black',
+            previousTeam: this.currentTeam,
+            week: this.currentTeamWeekId(),
+            isPreview: true
+        }, modal);
 
         modal.classList.remove('hidden');
     }
@@ -710,11 +704,11 @@ class TerritoryWalkAppGameplay extends TerritoryWalkAppTracking {
                 seasonBadge.textContent = weekId;
             }
 
-            // 月曜0時をまたいだら（アプリを閉じずに跨いだ場合も）先週の結果表を出す。
+            // 月曜0時をまたいだら（アプリを閉じずに跨いだ場合も）チームを引き直し、先週の結果表を出す。
             // カウントダウンは1秒ごとなので、週が変わった瞬間だけ確認する。
             if (weekId && this.countdownWeekId && this.countdownWeekId !== weekId
-                && typeof this.checkWeeklyResetResult === 'function') {
-                Promise.resolve(this.checkWeeklyResetResult()).catch(() => {});
+                && typeof this.handleWeekChange === 'function') {
+                Promise.resolve(this.handleWeekChange()).catch(() => {});
             }
             if (weekId) this.countdownWeekId = weekId;
 

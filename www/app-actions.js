@@ -7,7 +7,7 @@
  * このファイルは TerritoryWalkAppStats を継承してメソッドを積み上げる。
  * メソッドの中身は分割前と同一（挙動・保存データ・DOM 操作は変えない）。
  */
-class TerritoryWalkAppActions extends TerritoryWalkAppBattle {
+class TerritoryWalkAppActions extends TerritoryWalkAppTeam {
     initProModal() {
         if (this.proManager && typeof this.proManager.initModal === 'function') {
             this.proManager.initModal(this);
@@ -281,11 +281,10 @@ class TerritoryWalkAppActions extends TerritoryWalkAppBattle {
     }
 
     swapTeam() {
+        // 手動の切り替えも「今週の配属」として控える（週明けの抽選まではこのままで）。
+        // 次の月曜0時には、抽選で黒・白が引き直される。
         const nextTeam = this.currentTeam === 'black' ? 'white' : 'black';
-        this.currentTeam = nextTeam;
-        localStorage.setItem('player_team', nextTeam);
-        this.applyTheme();
-        this.updateScoreUI();
+        this.setTeam(nextTeam, { week: this.currentTeamWeekId() });
     }
 
     resetViewportScroll() {
