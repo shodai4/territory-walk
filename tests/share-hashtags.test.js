@@ -154,7 +154,7 @@ test('シェア文言: 友達招待の文言に #テリウォーク が入る', 
 
     assert.ok(text.includes(NEW_TAG), `#テリウォーク が無い:\n${text}`);
     assert.match(text, /招待コード【ABC123】/);
-    assert.match(text, /\+150 COIN/);
+    assert.match(text, /\+1,000 COIN/);
     assert.equal(countTag(text, NEW_TAG), 1);
     assert.deepEqual(hashtagsIn(text), EXPECTED_TAGS);
 });

@@ -370,7 +370,7 @@ class StatsManager {
             }
         }
 
-        return { success: true, message: `招待コード【${code}】を適用しました！双方に +150 COIN が付与されました` };
+        return { success: true, message: `招待コード【${code}】を適用しました！双方に +1,000 COIN が付与されました` };
     }
 
     async setNickname(name) {

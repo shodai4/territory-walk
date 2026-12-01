@@ -870,10 +870,10 @@ class CoinManager {
         );
     }
 
-    /** 友達招待（+150 COIN）のシェア文言 */
+    /** 友達招待（双方 +1,000 COIN）のシェア文言 */
     static buildReferralShareText({ code = '' } = {}) {
         return CoinManager.withShareHashtags(
-            `リアル歩行陣取り「テリトリーウォーク」で白黒の陣地を奪い合おう！\n招待コード【${code}】を入力すると +150 COIN プレゼント！`
+            `リアル歩行陣取り「テリトリーウォーク」で白黒の陣地を奪い合おう！\n招待コード【${code}】を入力すると +1,000 COIN プレゼント！`
         );
     }
 
@@ -1037,7 +1037,7 @@ class CoinManager {
         }
     }
 
-    // --- Viral Sharing: Friend Referral (+150 COIN) ---
+    // --- Viral Sharing: Friend Referral (双方 +1,000 COIN) ---
     copyReferralCode() {
         const code = this.getInviteCode();
         if (!code) return;
