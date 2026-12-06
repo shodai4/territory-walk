@@ -48,10 +48,11 @@ const MINIMUM_IOS_VERSION = '15.0';
  *   1.2.1 → 1.2.2（2026-11-27: 1.2.1 が承認済みになり train が closed のため、共有URL修正の配信用に）
  *   1.2.2 → 1.2.3（2026-12-01: 1.2.2 も承認済みになり train が closed のため、週明け陣営抽選の配信用に）
  *   1.2.3 → 1.2.4（2026-12-01: 1.2.3 は TestFlight のみで App Store 未提出。1.2.2 公開済みのため、1.2.4 として両方に出す）
+ *   1.2.4 → 1.2.5（2026-12-07: 1.2.4 が承認済みになり train が closed のため、AIウォーカーとリザルト修正の配信用に）
  * ここを上げるときは package.json と tests/minimum-ios.test.js も揃える。
  * Watch アプリのバージョンも add-watch-target.rb がこの値を読んで揃える。
  */
-const APP_MARKETING_VERSION = '1.2.4';
+const APP_MARKETING_VERSION = '1.2.5';
 
 /**
  * ホーム画面（アイコンの下）に表示するアプリ名。
