@@ -2,17 +2,22 @@
 -- TERRITORY WALK - ai_walkers.sql
 -- サーバー側（Supabase pg_cron）で動く「AIウォーカー」
 --
---   ・1時間ごとに black / white それぞれ 3〜7 マスを territory_tiles に塗る
+--   ・週ごとに別人の顔ぶれ：週ID（例 '2026-W50'）ごとに
+--     black 3〜5人・white 3〜5人を発行し、その週の間は同じIDが歩き続ける
+--   ・各ウォーカーは UUID（既存の実ユーザーと同じ形式・衝突しない）と
+--     '[称号] UUID' 形式のニックネームを持つ（称号はアプリの実績称号から）
+--   ・1時間ごとに全員が同じ確率で動くのではなく、ウォーカーごとに
+--     目標マス数（早い人 250〜350 / 普通 100〜180 / 少なめ 20〜60）と
+--     活動時間帯（8〜16時間の窓）を持たせ、1週間で自然なバラつきを出す
 --   ・出発点は日本の主要14都市エリアのランダムな1点だけ
---     （「今週すでに塗られているマス」の近くからは出発しない）
---     → 実プレイヤーが歩いている街に寄っていくことはしない
 --   ・塗るのは「今週まだ誰も塗っていない空白のマス」だけ。
 --     すでに塗られているマス（実プレイヤー・AI のどちらでも）は
 --     上書きせずにスキップし、次の空きマスを探して塗る
 --     → 本物のプレイヤーが塗ったマスは絶対に消えない
---   ・更新するのは territory_tiles だけ。
---     territory_users（累計・コイン）と territory_weekly_rankings（週間順位）には
---     一切触らないので、本物のプレイヤーの順位・記録は邪魔されない
+--   ・塗れた分を territory_weekly_rankings（週間ランキング・SEASON RESULT）と
+--     territory_users（累計ランキング）へ加算する。
+--     週ごとにIDが変わるので1体あたりの累計は最大でも数百マスに収まり、
+--     本物のプレイヤーの順位を長期的に荒らさない
 --
 -- 実行方法:
 --   Supabase ダッシュボード（プロジェクト xxzmrdfroqeflfgszgls）
@@ -56,8 +61,218 @@ $$;
 
 
 -- ----------------------------------------------------------
--- 3. AIウォーカー本体
---    戻り値: この回に塗ったマスの枚数（最大 14 = 7 + 7）
+-- 3. 週ごとのAIウォーカー名簿
+--    週の初回実行時に1回だけ作り、その週の間は同じ user_id が歩き続ける。
+--    クライアント（anon / authenticated）からは読めない（RLS＋権限剥奪）。
+-- ----------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.ai_walker_roster (
+    week_id      TEXT NOT NULL,
+    user_id      TEXT NOT NULL,                       -- UUID（実ユーザーと同じ形式）
+    nickname     TEXT NOT NULL,                       -- '[称号] UUID'
+    team         TEXT NOT NULL CHECK (team IN ('white', 'black')),
+    pace         TEXT NOT NULL CHECK (pace IN ('fast', 'normal', 'light')),
+    weekly_goal  INTEGER NOT NULL,                    -- この週に狙うマス数
+    active_start INTEGER NOT NULL CHECK (active_start BETWEEN 0 AND 23),  -- 活動開始（JST 時）
+    active_hours INTEGER NOT NULL CHECK (active_hours BETWEEN 6 AND 20),  -- 1日の活動時間
+    created_at   TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    PRIMARY KEY (week_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_walker_roster_week_team
+    ON public.ai_walker_roster (week_id, team);
+
+ALTER TABLE public.ai_walker_roster ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "ai walkers are private" ON public.ai_walker_roster;
+REVOKE ALL ON TABLE public.ai_walker_roster FROM public, anon, authenticated;
+
+
+-- ----------------------------------------------------------
+-- 4. 名簿づくり（週に1回だけ）
+--    ・人数: black 3〜5人 / white 3〜5人（毎週ランダム）
+--    ・1チームの週合計は人数に応じて 500〜740 マス前後、
+--      黒白の差は ±6% 以内に収める（毎週どちらが上かはランダム）
+--    ・1人の中身: 早い人 250〜350 / 普通 100〜180 / 少なめ 20〜60
+--    ・活動時間帯: 開始時刻 0〜23時・長さ 8〜16時間（毎時どのくらい歩くかの重み）
+-- ----------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.ensure_ai_walker_roster(p_week_id TEXT DEFAULT NULL)
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    -- 1人あたりの目標マス数の帯
+    GOAL_FAST_MIN   CONSTANT INTEGER := 250;
+    GOAL_FAST_MAX   CONSTANT INTEGER := 350;
+    GOAL_NORMAL_MIN CONSTANT INTEGER := 100;
+    GOAL_NORMAL_MAX CONSTANT INTEGER := 180;
+    GOAL_LIGHT_MIN  CONSTANT INTEGER := 20;
+    GOAL_LIGHT_MAX  CONSTANT INTEGER := 60;
+    -- 名簿に付ける称号（アプリの実績称号と同じ並び）
+    TITLES CONSTANT TEXT[] := ARRAY[
+        '初陣', '散歩ビギナー', '初級散歩人', 'お散歩ルーキー', '街の探索者',
+        'エリアウォーカー', '街の開拓者', '常連開拓者', 'リピーター', '週間ウォーカー'
+    ];
+
+    v_week      TEXT;
+    v_existing  INTEGER;
+    v_nb        INTEGER;
+    v_nw        INTEGER;
+    v_total     DOUBLE PRECISION;   -- 1チームあたりの週合計の目安
+    v_delta     DOUBLE PRECISION;   -- 黒白の差（±0.06）
+    v_team      TEXT;
+    v_n         INTEGER;            -- そのチームの人数
+    v_share     DOUBLE PRECISION;   -- そのチームに割り当てる比率
+    v_target    INTEGER;            -- そのチームの週合計
+    v_k         INTEGER;            -- 早い人以外の人数
+    v_kl        INTEGER;            -- そのうち「少なめ」の人数
+    v_kn        INTEGER;            -- そのうち「普通」の人数
+    v_rest_lo   INTEGER;            -- 早い人以外の合計の下限・上限
+    v_rest_hi   INTEGER;
+    v_fast_lo   INTEGER;
+    v_fast_hi   INTEGER;
+    v_fast      INTEGER;
+    v_remaining INTEGER;
+    v_los       INTEGER[];
+    v_his       INTEGER[];
+    v_lo_sum    INTEGER;
+    v_hi_sum    INTEGER;
+    v_lo        INTEGER;
+    v_hi        INTEGER;
+    v_goal      INTEGER;
+    v_pace      TEXT;
+    v_i         INTEGER;
+    v_j         INTEGER;
+    v_uid       TEXT;
+    v_title     TEXT;
+    v_start     INTEGER;
+    v_hours     INTEGER;
+    v_inserted  INTEGER := 0;
+    v_count     INTEGER;
+BEGIN
+    v_week := COALESCE(NULLIF(btrim(p_week_id), ''), public.iso_week_id(now()));
+
+    -- その週の名簿がもうあるなら何もしない（週の途中でIDが増えない）
+    SELECT count(*) INTO v_existing FROM public.ai_walker_roster WHERE week_id = v_week;
+    IF v_existing > 0 THEN
+        RETURN v_existing;
+    END IF;
+
+    -- 4週より前の名簿は使わないので消す（ランキング・累計の行は消さない）
+    DELETE FROM public.ai_walker_roster
+     WHERE week_id < public.iso_week_id(now() - INTERVAL '28 days');
+
+    v_nb := 3 + floor(random() * 3)::INTEGER;      -- black 3〜5人
+    v_nw := 3 + floor(random() * 3)::INTEGER;      -- white 3〜5人
+
+    -- 1チームの週合計: 人数が多いチームほど多い。
+    --   3人どうし ≒520マス / 4人どうし ≒560マス / 5人どうし ≒600マス
+    v_total := (520.0 + 40.0 * (v_nb + v_nw - 6)) * (0.95 + random() * 0.10);
+
+    -- 黒白の差は ±6% 以内。どちらが上かは毎週ランダムに決まる
+    v_delta := random() * 0.12 - 0.06;
+
+    FOREACH v_team IN ARRAY ARRAY['black', 'white']::TEXT[] LOOP
+        v_n := CASE WHEN v_team = 'black' THEN v_nb ELSE v_nw END;
+        v_share := CASE WHEN v_team = 'black' THEN 1.0 + v_delta / 2.0 ELSE 1.0 - v_delta / 2.0 END;
+
+        -- 早い人1人＋残り（普通／少なめ）
+        v_k  := v_n - 1;
+        v_kl := 1 + floor(random() * GREATEST(1, LEAST(2, v_k - 1)))::INTEGER;
+        v_kl := LEAST(v_kl, v_k - 1);            -- 普通の人は最低1人
+        v_kn := v_k - v_kl;
+
+        v_rest_lo := GOAL_NORMAL_MIN * v_kn + GOAL_LIGHT_MIN * v_kl;
+        v_rest_hi := GOAL_NORMAL_MAX * v_kn + GOAL_LIGHT_MAX * v_kl;
+
+        -- このチームの週合計（実現できる範囲に収める）
+        v_target := round(v_total * v_share)::INTEGER;
+        v_target := GREATEST(GOAL_FAST_MIN + v_rest_lo, LEAST(GOAL_FAST_MAX + v_rest_hi, v_target));
+
+        -- 早い人の目標（残りが帯に収まる範囲で）
+        v_fast_lo := GREATEST(GOAL_FAST_MIN, v_target - v_rest_hi);
+        v_fast_hi := LEAST(GOAL_FAST_MAX, v_target - v_rest_lo);
+        v_fast := v_fast_lo + floor(random() * (v_fast_hi - v_fast_lo + 1))::INTEGER;
+
+        -- 残りを「少なめ」「普通」の帯で配分する（順番は交互に混ぜる）
+        v_los := ARRAY[]::INTEGER[];
+        v_his := ARRAY[]::INTEGER[];
+        FOR v_i IN 1..v_k LOOP
+            IF (v_i % 2) = 1 AND v_kl > 0 THEN
+                v_los := v_los || GOAL_LIGHT_MIN;
+                v_his := v_his || GOAL_LIGHT_MAX;
+                v_kl := v_kl - 1;
+            ELSE
+                v_los := v_los || GOAL_NORMAL_MIN;
+                v_his := v_his || GOAL_NORMAL_MAX;
+            END IF;
+        END LOOP;
+
+        v_remaining := v_target - v_fast;
+
+        -- 早い人を1行
+        v_uid   := gen_random_uuid()::TEXT;
+        v_title := TITLES[1 + floor(random() * array_length(TITLES, 1))::INTEGER];
+        v_start := floor(random() * 24)::INTEGER;
+        v_hours := 8 + floor(random() * 9)::INTEGER;   -- 8〜16時間
+
+        INSERT INTO public.ai_walker_roster
+            (week_id, user_id, nickname, team, pace, weekly_goal, active_start, active_hours)
+        VALUES
+            (v_week, v_uid, '[' || v_title || '] ' || v_uid, v_team, 'fast',
+             v_fast, v_start, v_hours);
+        v_inserted := v_inserted + 1;
+
+        -- 残りの人たち
+        FOR v_i IN 1..v_k LOOP
+            v_lo_sum := 0;
+            v_hi_sum := 0;
+            FOR v_j IN v_i..v_k LOOP
+                v_lo_sum := v_lo_sum + v_los[v_j];
+                v_hi_sum := v_hi_sum + v_his[v_j];
+            END LOOP;
+
+            -- 残り全員が帯に収まるように、この人の値を絞る
+            v_lo := GREATEST(v_los[v_i], v_remaining - (v_hi_sum - v_his[v_i]));
+            v_hi := LEAST(v_his[v_i], v_remaining - (v_lo_sum - v_los[v_i]));
+
+            IF v_hi < v_lo THEN
+                v_hi := v_lo;
+            END IF;
+
+            v_goal := v_lo + floor(random() * (v_hi - v_lo + 1))::INTEGER;
+            v_remaining := v_remaining - v_goal;
+
+            v_pace := CASE
+                WHEN v_los[v_i] = GOAL_LIGHT_MIN THEN 'light'
+                ELSE 'normal'
+            END;
+
+            v_uid   := gen_random_uuid()::TEXT;
+            v_title := TITLES[1 + floor(random() * array_length(TITLES, 1))::INTEGER];
+            v_start := floor(random() * 24)::INTEGER;
+            v_hours := 8 + floor(random() * 9)::INTEGER;
+
+            INSERT INTO public.ai_walker_roster
+                (week_id, user_id, nickname, team, pace, weekly_goal, active_start, active_hours)
+            VALUES
+                (v_week, v_uid, '[' || v_title || '] ' || v_uid, v_team, v_pace,
+                 v_goal, v_start, v_hours);
+            v_inserted := v_inserted + 1;
+        END LOOP;
+    END LOOP;
+
+    SELECT count(*) INTO v_count FROM public.ai_walker_roster WHERE week_id = v_week;
+    RETURN v_count;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.ensure_ai_walker_roster(TEXT) FROM public, anon, authenticated;
+
+
+-- ----------------------------------------------------------
+-- 5. AIウォーカー本体
+--    戻り値: この回に塗ったマスの枚数
 --
 --    グリッドは grid.js と完全に同じ式:
 --      lat_idx = floor(lat / 0.0009)
@@ -76,11 +291,14 @@ DECLARE
     LAT_GRID     CONSTANT DOUBLE PRECISION := 0.0009;
     LNG_GRID     CONSTANT DOUBLE PRECISION := 0.0009 / cos(radians(35.0));
     -- 1マス塗るあたりの試行回数の安全上限。
-    -- 空きマスが尽きた週でも無限ループしないための歯止め（3〜7 マス × 最大 20 回）。
+    -- 空きマスが尽きた週でも無限ループしないための歯止め。
     MAX_TRIES_PER_TILE CONSTANT INTEGER := 20;
+    -- 1時間に歩けるマス数の上限（目標の取りこぼしや暴走を防ぐ）
+    TILES_PER_HOUR_MAX CONSTANT INTEGER := 8;
 
     v_week_id  TEXT;
-    v_team     TEXT;
+    v_hour     INTEGER;
+    v_walker   RECORD;
     v_target   INTEGER;
     v_placed   INTEGER;
     v_attempts INTEGER;
@@ -91,16 +309,42 @@ DECLARE
     v_radius   DOUBLE PRECISION;
     v_r        DOUBLE PRECISION;
     v_theta    DOUBLE PRECISION;
+    v_rate     DOUBLE PRECISION;
     v_inserted INTEGER;          -- 直前に INSERT できた行数（0=既に塗られていた / 1=空きマスだった）
     v_total    INTEGER := 0;
 BEGIN
     v_week_id := public.iso_week_id(now());   -- 例: '2026-W47'
 
-    -- 両チーム（black / white）を同じ手順で歩かせる
-    FOREACH v_team IN ARRAY ARRAY['black', 'white']::TEXT[] LOOP
+    -- その週の名簿がまだ無ければ作る（週明け最初の実行で自動発行）
+    PERFORM public.ensure_ai_walker_roster(v_week_id);
 
-        -- 1回あたり 3〜7 マス。毎時ランダムに増減するので偏りが積み上がらない
-        v_target   := 3 + floor(random() * 5)::INTEGER;
+    -- いま（JST）の時刻。ウォーカーごとの活動時間帯の判定に使う
+    v_hour := EXTRACT(HOUR FROM (now() AT TIME ZONE 'Asia/Tokyo'))::INTEGER;
+
+    FOR v_walker IN
+        SELECT user_id, nickname, team, pace, weekly_goal, active_start, active_hours
+          FROM public.ai_walker_roster
+         WHERE week_id = v_week_id
+         ORDER BY user_id
+    LOOP
+        -- 活動時間帯の外にいるウォーカーはこの時間は歩かない（生活時間のバラつき）
+        IF ((v_hour - v_walker.active_start + 24) % 24) >= v_walker.active_hours THEN
+            CONTINUE;
+        END IF;
+
+        -- この1時間に歩くマス数 = 週の目標 ÷ (7日 × 活動時間)。
+        -- 端数は確率で切り上げるので、週の合計は目標に近づく。
+        v_rate   := v_walker.weekly_goal::DOUBLE PRECISION / (7.0 * v_walker.active_hours);
+        v_target := floor(v_rate)::INTEGER;
+        IF random() < (v_rate - floor(v_rate)) THEN
+            v_target := v_target + 1;
+        END IF;
+        v_target := LEAST(v_target, TILES_PER_HOUR_MAX);
+
+        IF v_target <= 0 THEN
+            CONTINUE;
+        END IF;
+
         v_placed   := 0;
         v_attempts := 0;
         v_lat_idx  := NULL;   -- NULL = 新しい散歩の出発点を決める
@@ -111,7 +355,6 @@ BEGIN
 
             IF v_lat_idx IS NULL THEN
                 -- 出発点は「主要14都市エリアのランダムな1点」だけ。
-                -- （昔あった「今週すでに塗られているマスの近くから出発する」分岐は廃止）
                 SELECT c.lat::DOUBLE PRECISION,
                        c.lng::DOUBLE PRECISION,
                        c.radius::DOUBLE PRECISION
@@ -160,7 +403,7 @@ BEGIN
             VALUES (
                 public.ai_walker_tile_id(v_lat_idx, v_lng_idx),
                 v_week_id,
-                v_team,
+                v_walker.team,
                 v_lat_idx,
                 v_lng_idx,
                 now()
@@ -177,7 +420,6 @@ BEGIN
             ELSE
                 -- すでに塗られていた → 上書きせずスキップ。
                 -- 同じ場所で足踏みしないよう、半分の確率で別の街へ移る
-                -- （残りの半分はそのまま次のマスを探す）。
                 IF random() < 0.5 THEN
                     v_lat_idx := NULL;
                 END IF;
@@ -188,6 +430,30 @@ BEGIN
                 v_lat_idx := NULL;
             END IF;
         END LOOP;
+
+        -- 今回塗れた分をランキング・累計へ加算する（塗れた人がいない時間は何もしない）
+        IF v_placed > 0 THEN
+            -- 週間ランキング（SEASON RESULT もこの表から集計される）
+            INSERT INTO public.territory_weekly_rankings
+                (week_id, user_id, nickname, team, tiles_count, reclaimed_count, updated_at)
+            VALUES
+                (v_week_id, v_walker.user_id, v_walker.nickname, v_walker.team, v_placed, 0, now())
+            ON CONFLICT (week_id, user_id) DO UPDATE
+                SET tiles_count    = public.territory_weekly_rankings.tiles_count + EXCLUDED.tiles_count,
+                    nickname       = EXCLUDED.nickname,
+                    team           = EXCLUDED.team,
+                    updated_at     = now();
+            -- 累計ランキング
+            INSERT INTO public.territory_users
+                (user_id, nickname, team, lifetime_tiles, lifetime_reclaimed, updated_at)
+            VALUES
+                (v_walker.user_id, v_walker.nickname, v_walker.team, v_placed, 0, now())
+            ON CONFLICT (user_id) DO UPDATE
+                SET lifetime_tiles = public.territory_users.lifetime_tiles + EXCLUDED.lifetime_tiles,
+                    nickname       = EXCLUDED.nickname,
+                    team           = EXCLUDED.team,
+                    updated_at     = now();
+        END IF;
     END LOOP;
 
     RETURN v_total;
@@ -200,7 +466,7 @@ REVOKE ALL ON FUNCTION public.run_ai_walkers() FROM public, anon, authenticated;
 
 
 -- ----------------------------------------------------------
--- 4. 1時間ごとのジョブ登録（冪等: 同じ名前があれば外してから貼り直す）
+-- 6. 1時間ごとのジョブ登録（冪等: 同じ名前があれば外してから貼り直す）
 --    '0 * * * *' は「毎時0分」。1時間周期なのでタイムゾーンは影響しない。
 -- ----------------------------------------------------------
 SELECT cron.unschedule(jobid)
@@ -215,52 +481,53 @@ SELECT cron.schedule(
 
 
 -- ----------------------------------------------------------
--- 5. 手元で試す / 確認する（コピペ用）
+-- 7. 手元で試す / 確認する（コピペ用）
 --
---   -- (a) 1回だけ実行する（戻り値＝塗った枚数。3〜7の2チーム分＝6〜14が上限。
---   --      すでに塗られているマスが多い時間帯は、その分だけ少なくなる）
+--   -- (a) 1回だけ実行する（戻り値＝今回塗った枚数）
 --   SELECT public.run_ai_walkers();
 --
---   -- (b) 今週のチーム別マス数（黒と白がほぼ並ぶ）
---   SELECT team, count(*) AS tiles
---     FROM public.territory_tiles
+--   -- (b) 今週のAIウォーカー名簿（人数・目標・活動時間帯）
+--   SELECT team, count(*) AS walkers, sum(weekly_goal) AS week_target
+--     FROM public.ai_walker_roster
 --    WHERE week_id = public.iso_week_id()
---    GROUP BY team
---    ORDER BY team;
+--    GROUP BY team ORDER BY team;
 --
---   -- (c) 実際に塗られたマスの確認（新しい順。tile_id が 'tile_39000_135000' 形式か）
+--   SELECT user_id, nickname, team, pace, weekly_goal, active_start, active_hours
+--     FROM public.ai_walker_roster
+--    WHERE week_id = public.iso_week_id()
+--    ORDER BY team, weekly_goal DESC;
+--
+--   -- (c) 今週の週間ランキングに載っているか（tiles_count がその週の歩いた数）
+--   SELECT user_id, nickname, team, tiles_count, updated_at
+--     FROM public.territory_weekly_rankings
+--    WHERE week_id = public.iso_week_id()
+--    ORDER BY tiles_count DESC
+--    LIMIT 20;
+--
+--   -- (d) 累計ランキングに載っているか
+--   SELECT user_id, nickname, team, lifetime_tiles
+--     FROM public.territory_users
+--    WHERE user_id IN (SELECT user_id FROM public.ai_walker_roster WHERE week_id = public.iso_week_id())
+--    ORDER BY lifetime_tiles DESC;
+--
+--   -- (e) 実際に塗られたマスの確認（新しい順。tile_id が 'tile_39000_135000' 形式か）
 --   SELECT tile_id, week_id, team, lat_idx, lng_idx, updated_at
 --     FROM public.territory_tiles
 --    WHERE week_id = public.iso_week_id()
 --    ORDER BY updated_at DESC
 --    LIMIT 20;
 --
---   -- (d) ジョブが登録されたか
+--   -- (f) ジョブが登録されたか
 --   SELECT jobid, jobname, schedule, active FROM cron.job WHERE jobname = 'ai-walkers-hourly';
 --
---   -- (e) 実行履歴（status = 'succeeded' ならOK。failed なら message を見る）
+--   -- (g) 実行履歴（status = 'succeeded' ならOK。failed なら message を見る）
 --   SELECT jobid, runid, status, return_message, start_time, end_time
 --     FROM cron.job_run_details
 --    ORDER BY start_time DESC
 --    LIMIT 10;
 --
---   -- (f) ジョブを止めたいとき
+--   -- (h) ジョブを止めたいとき
 --   -- SELECT cron.unschedule('ai-walkers-hourly');
---
---   -- (g) この関数が触らないテーブル（順位・累計）の件数は変わらない
---   SELECT (SELECT count(*) FROM public.territory_users)           AS users,
---          (SELECT count(*) FROM public.territory_weekly_rankings)  AS rankings;
---
---   -- (h) 上書きしていないことの確認（実行前後で行数が増えた分だけが「新しく塗ったマス」）
---   SELECT count(*) FROM public.territory_tiles WHERE week_id = public.iso_week_id();
---
---   -- (i) 更新（UPDATE）された行が今週のマスに無いことを確認
---   --     updated_at は「新規に塗った時刻」だけを指す（既存マスは触らない）
---   SELECT tile_id, team, updated_at
---     FROM public.territory_tiles
---    WHERE week_id = public.iso_week_id()
---    ORDER BY updated_at ASC
---    LIMIT 5;
 --
 -- 代替手順（pg_cron が使えない環境）:
 --   外部の定時実行（GitHub Actions の schedule 等）から service_role キーで
