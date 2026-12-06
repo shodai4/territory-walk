@@ -411,7 +411,13 @@ class TerritoryWalkAppBattle extends TerritoryWalkAppStats {
         if (openFromMenuBtn) {
             openFromMenuBtn.addEventListener('click', () => {
                 if (this.menuModal) this.menuModal.classList.add('hidden');
-                this.showWeeklyResultModal(true);
+                // メニューの「前週の勝敗リザルトを見る」は、今週のシミュレーションではなく
+                // 前週の確定結果を出す（通算戦績の二重計上を防ぐため記録はしない）
+                const currentWeek = this.supabaseManager ? this.supabaseManager.getCurrentWeekId() : null;
+                const previousWeek = currentWeek && typeof this.getPreviousWeekId === 'function'
+                    ? this.getPreviousWeekId(currentWeek)
+                    : null;
+                this.showWeeklyResultModal(false, previousWeek, { skipRecord: true });
             });
         }
     }
@@ -481,9 +487,16 @@ class TerritoryWalkAppBattle extends TerritoryWalkAppStats {
         return true;
     }
 
-    async showWeeklyResultModal(isManual = false, targetWeek = null) {
+    /**
+     * シーズン結果モーダルを描く。
+     * @param {boolean} isManual true = 今週のリアルタイム判定（デバッグ表示用）
+     * @param {string|null} targetWeek 表示する週（未指定なら isManual なら今週・それ以外は前週）
+     * @param {{skipRecord?: boolean}} options skipRecord = 通算戦績へ記録しない（メニューから開いたとき）
+     */
+    async showWeeklyResultModal(isManual = false, targetWeek = null, options = {}) {
         const modal = document.getElementById('weekly-result-modal');
         if (!modal) return;
+        const skipRecord = !!(options && options.skipRecord);
 
         const currentWeek = this.supabaseManager ? this.supabaseManager.getCurrentWeekId() : '2026-W46';
         const weekToShow = targetWeek || (isManual ? currentWeek : this.getPreviousWeekId(currentWeek));
@@ -546,8 +559,15 @@ class TerritoryWalkAppBattle extends TerritoryWalkAppStats {
             const whiteTiles = document.getElementById('result-white-tiles');
             if (blackTiles) blackTiles.textContent = '-';
             if (whiteTiles) whiteTiles.textContent = '-';
-            if (barBlack) barBlack.style.width = '50%';
-            if (barWhite) barWhite.style.width = '50%';
+            if (barBlack) {
+                barBlack.style.display = '';
+                barBlack.style.borderRightWidth = '';
+                barBlack.style.width = '50%';
+            }
+            if (barWhite) {
+                barWhite.style.display = '';
+                barWhite.style.width = '50%';
+            }
             document.getElementById('result-my-team').textContent = this.currentTeam === 'black' ? 'Black' : 'White';
             document.getElementById('result-my-tiles').textContent = '0 マス';
             document.getElementById('result-battle-outcome').textContent = '対戦なし';
@@ -578,8 +598,8 @@ class TerritoryWalkAppBattle extends TerritoryWalkAppStats {
         if (whiteTiles) whiteTiles.textContent = `${Number(result.whiteTotal || 0).toLocaleString()} マス`;
 
         // 対戦比率ゲージバーの更新（アニメーション伸縮）
-        if (barBlack) barBlack.style.width = `${Math.max(5, Math.min(95, result.blackPct))}%`;
-        if (barWhite) barWhite.style.width = `${Math.max(5, Math.min(95, result.whitePct))}%`;
+        this.paintResultBar(barBlack, result.blackPct, true);
+        this.paintResultBar(barWhite, result.whitePct, false);
 
         document.getElementById('result-my-team').textContent = result.myTeam === 'black' ? 'Black' : 'White';
         document.getElementById('result-my-tiles').textContent = `${result.myTiles.toLocaleString()} マス`;
@@ -588,7 +608,7 @@ class TerritoryWalkAppBattle extends TerritoryWalkAppStats {
             outcome.innerHTML = '<span class="text-zinc-400">引き分け</span>';
         } else if (result.isWin) {
             outcome.innerHTML = '<span class="text-amber-400 font-bold">VICTORY (勝利陣営)</span>';
-            if (!isManual && this.statsManager) {
+            if (!isManual && !skipRecord && this.statsManager) {
                 // サーバー集計済みなら二重計上しない（recordBattleOutcome が判定する）
                 if (typeof this.statsManager.recordBattleOutcome === 'function') {
                     this.statsManager.recordBattleOutcome(true);
@@ -599,7 +619,7 @@ class TerritoryWalkAppBattle extends TerritoryWalkAppStats {
             }
         } else {
             outcome.innerHTML = '<span class="text-zinc-400">DEFEAT (敗北陣営)</span>';
-            if (!isManual && this.statsManager) {
+            if (!isManual && !skipRecord && this.statsManager) {
                 if (typeof this.statsManager.recordBattleOutcome === 'function') {
                     this.statsManager.recordBattleOutcome(false);
                 } else {
@@ -612,7 +632,29 @@ class TerritoryWalkAppBattle extends TerritoryWalkAppStats {
         this.lastResultData = result;
 
         // 週明け直後はサーバーの確定記録で通算戦績を上書きする（開かなかった週の取りこぼしも埋める）
-        if (!isManual) this.loadBattleHistory({ force: true });
+        if (!isManual && !skipRecord) this.loadBattleHistory({ force: true });
+    }
+
+    /**
+     * シーズン結果の勢力ゲージを描く。
+     *   - 0% の側はバーごと消す（100%:0% のとき右端に白い棒が残る不具合の修正）
+     *   - 1〜99% は細く見えすぎないよう最小5%で描く
+     *   - 100% の黒バーは右端の区切り線（border-r-2）も消して端まで塗る
+     */
+    paintResultBar(bar, pct, isBlack) {
+        if (!bar) return;
+        const raw = (pct === null || pct === undefined || pct === '') ? NaN : Number(pct);
+        const value = Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.round(raw))) : 50;
+        if (value <= 0) {
+            bar.style.width = '0%';
+            bar.style.display = 'none';
+        } else {
+            bar.style.display = '';
+            bar.style.width = `${Math.max(5, value)}%`;
+        }
+        if (isBlack) {
+            bar.style.borderRightWidth = value >= 100 ? '0px' : '';
+        }
     }
 
     getPreviousWeekId(currentWeekId) {
