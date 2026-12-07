@@ -324,13 +324,49 @@ class SupabaseManager {
     }
 
     /**
+     * 実プレイヤーだけの黒・白の人数を RPC で取得する（AIウォーカーを除く）。
+     * サーバー側の get_human_user_team_counts() が territory_users から
+     * ai_walker_roster にいる user_id を除いて数える（名簿は client から読めないため RPC 経由）。
+     * RPC が無い・失敗した環境では null（呼び出し側が従来の数え方へフォールバック）。
+     * @returns {Promise<{black:number, white:number, fetchedAt:number}|null>}
+     */
+    async fetchHumanUserTeamCounts() {
+        if (!this.client || typeof this.client.rpc !== 'function') return null;
+
+        try {
+            const { data, error } = await this.client.rpc('get_human_user_team_counts');
+            if (error) {
+                console.warn('[Supabase] Human team count RPC failed:', error && error.message ? error.message : error);
+                return null;
+            }
+
+            const row = Array.isArray(data) ? data[0] : data;
+            if (!row || typeof row !== 'object') return null;
+
+            const black = Number(row.black);
+            const white = Number(row.white);
+            if (!Number.isFinite(black) || !Number.isFinite(white) || black < 0 || white < 0) return null;
+
+            return { black, white, fetchedAt: Date.now() };
+        } catch (err) {
+            console.warn('[Supabase] Failed to fetch human team counts:', err && err.message ? err.message : err);
+            return null;
+        }
+    }
+
+    /**
      * 黒・白それぞれの登録人数を並列で取得する（チーム均等配属の判定材料）。
+     * まず AIウォーカーを除いた実プレイヤーの人数（RPC）を試し、
+     * RPC が使えない環境だけ territory_users の総人数へフォールバックする。
      * オフライン・通信エラー・片方でも取れなかった場合は null（従来の 50% ランダム）。
      * @returns {Promise<{black:number, white:number, fetchedAt:number}|null>}
      */
     async fetchUserTeamCounts() {
         if (!this.client) return null;
         if (typeof navigator !== 'undefined' && navigator && navigator.onLine === false) return null;
+
+        const humanCounts = await this.fetchHumanUserTeamCounts();
+        if (humanCounts) return humanCounts;
 
         try {
             const [black, white] = await Promise.all([

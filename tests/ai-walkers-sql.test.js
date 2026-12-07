@@ -110,7 +110,8 @@ test('AIウォーカー: 週の初回だけ名簿を作る（週の途中でID�
     assert.match(RUN_BODY, /PERFORM public\.ensure_ai_walker_roster\(v_week_id\);/, '毎時の実行でも名簿を用意する');
     assert.match(ROSTER_BODY, /v_nb := 3 \+ floor\(random\(\) \* 3\)::INTEGER/, 'black 3〜5人');
     assert.match(ROSTER_BODY, /v_nw := 3 \+ floor\(random\(\) \* 3\)::INTEGER/, 'white 3〜5人');
-    assert.match(ROSTER_BODY, /DELETE FROM public\.ai_walker_roster/, '古い週の名簿は片付ける');
+    assert.doesNotMatch(ROSTER_BODY, /DELETE FROM/i,
+        '過去の週の名簿は消さない（AIの user_id を後からも識別するため）');
 });
 
 test('AIウォーカー: user_id は UUID、ニックネームは既存ユーザーと同じ [称号] 名前 形式', () => {
@@ -684,13 +685,16 @@ test('AIウォーカー: クライアントからは実行できない（いた�
     assert.doesNotMatch(SQL, /GRANT EXECUTE ON FUNCTION public\.run_ai_walkers\(\)/);
 });
 
-test('AIウォーカー: アプリの画面・コードは変えない（裏側の仕組みだけで動く）', () => {
+test('AIウォーカー: アプリは AI の実行にも名簿の直読みにも関与しない', () => {
     const html = read('index.html');
     assert.doesNotMatch(html, /AIウォーカー/, 'アプリの画面には出さない');
     assert.match(html, /勝敗は歩いたマスだけで集計/, '先行のルール追記はそのまま');
     [...APP_SOURCE_FILES, 'supabase.js', 'grid.js', 'stats.js'].forEach((file) => {
-        assert.doesNotMatch(read(file), /run_ai_walkers|ai_walker_roster/, `${file} から呼ばない`);
+        assert.doesNotMatch(read(file), /run_ai_walkers/, `${file} から AI を実行しない`);
+        assert.doesNotMatch(read(file), /\.from\(['"]ai_walker_roster['"]\)/, `${file} から名簿を直読みしない`);
     });
+    // 人数だけは RPC（get_human_user_team_counts）経由で受け取る
+    assert.match(read('supabase.js'), /rpc\('get_human_user_team_counts'\)/);
 });
 
 module.exports = { functionBody, readCities, meshId, buildRoster, BANDS };

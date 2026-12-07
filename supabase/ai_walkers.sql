@@ -18,12 +18,17 @@
 --     territory_users（累計ランキング）へ加算する。
 --     週ごとにIDが変わるので1体あたりの累計は最大でも数百マスに収まり、
 --     本物のプレイヤーの順位を長期的に荒らさない
+--   ・名簿（ai_walker_roster）は過去の週も消さずに残す。AIウォーカーの user_id を
+--     いつまでも識別できるようにするため（週10人前後×年52週＝年間数百行）。
+--   ・「今週の戦況詳細」のチーム登録人数と新規ユーザーの均等配属は、
+--     public.get_human_user_team_counts()（下記）で AI を除いた実プレイヤーだけを数える。
+--     週間ランキング・累計ランキングへの AI の表示は従来どおり続ける。
 --
 -- 実行方法:
 --   Supabase ダッシュボード（プロジェクト xxzmrdfroqeflfgszgls）
 --     → SQL Editor → New query → このファイル全文を貼り付けて Run。
 --   pg_cron が未導入なら Database → Extensions で pg_cron を有効にしてから実行する。
---   何度実行してもジョブは増えない（冪等）。アプリ側のコード変更は不要。
+--   何度実行してもジョブは増えない（冪等）。
 -- ==========================================================
 
 
@@ -63,6 +68,7 @@ $$;
 -- ----------------------------------------------------------
 -- 3. 週ごとのAIウォーカー名簿
 --    週の初回実行時に1回だけ作り、その週の間は同じ user_id が歩き続ける。
+--    過去の週の行も消さない（AIの user_id を永続的に識別するため）。
 --    クライアント（anon / authenticated）からは読めない（RLS＋権限剥奪）。
 -- ----------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.ai_walker_roster (
@@ -84,6 +90,38 @@ CREATE INDEX IF NOT EXISTS idx_ai_walker_roster_week_team
 ALTER TABLE public.ai_walker_roster ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "ai walkers are private" ON public.ai_walker_roster;
 REVOKE ALL ON TABLE public.ai_walker_roster FROM public, anon, authenticated;
+
+
+-- ----------------------------------------------------------
+-- 3.5 実プレイヤーのチーム人数（AIウォーカーを除く）
+--     「今週の戦況詳細」の登録人数と、新規ユーザーの均等配属が使う。
+--     名簿（ai_walker_roster）は RLS＋権限剥奪で client から直接読めないため、
+--     人数だけを SECURITY DEFINER の関数で返す（territory_users の行そのものは渡さない）。
+--     戻り値は1行: black / white（該当0人でも 0 を返す）。
+-- ----------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.get_human_user_team_counts()
+RETURNS TABLE (black BIGINT, white BIGINT)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT
+        count(*) FILTER (WHERE u.team = 'black')::BIGINT AS black,
+        count(*) FILTER (WHERE u.team = 'white')::BIGINT AS white
+      FROM public.territory_users u
+     WHERE NOT EXISTS (
+           SELECT 1
+             FROM public.ai_walker_roster r
+            WHERE r.user_id = u.user_id
+     );
+$$;
+
+REVOKE ALL ON FUNCTION public.get_human_user_team_counts() FROM public;
+GRANT EXECUTE ON FUNCTION public.get_human_user_team_counts() TO anon, authenticated;
+
+-- PostgREST のスキーマキャッシュを更新して、作成直後から rpc で呼べるようにする
+NOTIFY pgrst, 'reload schema';
 
 
 -- ----------------------------------------------------------
@@ -158,9 +196,9 @@ BEGIN
         RETURN v_existing;
     END IF;
 
-    -- 4週より前の名簿は使わないので消す（ランキング・累計の行は消さない）
-    DELETE FROM public.ai_walker_roster
-     WHERE week_id < public.iso_week_id(now() - INTERVAL '28 days');
+    -- 過去の週の名簿は消さない。AIウォーカーの user_id を後からも識別できるようにするため
+    -- （get_human_user_team_counts() がこの名簿で AI を除外している。
+    --   消すと、累計ランキングに残った過去のAIが実プレイヤーとして数えられてしまう）。
 
     v_nb := 3 + floor(random() * 3)::INTEGER;      -- black 3〜5人
     v_nw := 3 + floor(random() * 3)::INTEGER;      -- white 3〜5人
@@ -516,6 +554,10 @@ SELECT cron.schedule(
 --    WHERE week_id = public.iso_week_id()
 --    ORDER BY updated_at DESC
 --    LIMIT 20;
+--
+--   -- (e2) 実プレイヤーだけのチーム人数（AIウォーカーを除く。今週のAIが black 4 / white 5 なら
+--   --       territory_users の 30 / 32 に対して 26 / 27 が返る）
+--   SELECT * FROM public.get_human_user_team_counts();
 --
 --   -- (f) ジョブが登録されたか
 --   SELECT jobid, jobname, schedule, active FROM cron.job WHERE jobname = 'ai-walkers-hourly';
