@@ -91,6 +91,7 @@ test('Watchズーム: モデルは既存の spans[1] 初期値と連動し、段
 
 test('Watch画面: ズームを外してもマーキング ON/OFF は残っている', () => {
     assert.match(WATCH_APP, /model\.toggleMarking\(\)/);
-    assert.match(WATCH_APP, /"マーキング ON" : "停止中"/);
+    assert.match(WATCH_APP, /WatchL10n\.t\("マーキング ON", "Marking ON"\)/);
+    assert.match(WATCH_APP, /WatchL10n\.t\("停止中", "Off"\)/);
     assert.match(WATCH_MODEL, /func toggleMarking\(\)/);
 });

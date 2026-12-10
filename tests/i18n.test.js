@@ -266,6 +266,18 @@ test('画面: i18n の読み込み順（辞書 → エンジン → 画面モジ
     assert.ok(fs.existsSync(path.join(ROOT, 'www', 'i18n-en.js')), 'www にも入っている');
 });
 
+test('画面: Apple Watch の表示も英語（ja以外の端末）', () => {
+    const watchApp = read('watch/TerritoryWatch/TerritoryWatchApp.swift');
+    assert.match(watchApp, /enum WatchL10n/, '言語判定を持つ');
+    assert.match(watchApp, /Locale\.preferredLanguages/, '端末の言語で切り替える');
+    ['Connecting to iPhone', 'Open the app on iPhone', 'Marking ON', 'Off'].forEach((text) => {
+        assert.ok(watchApp.includes(text), `Watch に英語 ${text} がある`);
+    });
+    const plugin = read('watch/ios/WatchBridgePlugin.swift');
+    assert.match(plugin, /Territory claimed/);
+    assert.match(plugin, /Territory lost/);
+});
+
 test('画面: ユーザー入力（ニックネーム・地名）は翻訳しない', () => {
     const source = read('app-stats.js');
     assert.match(source, /data-tw-raw>?\$\{parsed\.name\}/, 'ランキングの表示名は翻訳対象外');

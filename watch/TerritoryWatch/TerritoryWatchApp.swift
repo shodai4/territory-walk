@@ -8,6 +8,18 @@
 //
 
 import SwiftUI
+import Foundation
+
+/// Watch画面の表示言語（ja / ja-* 以外は英語）。iPhone側の i18n.js と同じ判定。
+/// 文字列は2つだけ持つ。画面の要素は増やさない（翔大さんの「引き算」方針）。
+enum WatchL10n {
+    static var isJapanese: Bool {
+        (Locale.preferredLanguages.first ?? "ja").lowercased().hasPrefix("ja")
+    }
+    static func t(_ ja: String, _ en: String) -> String {
+        isJapanese ? ja : en
+    }
+}
 import MapKit          // Map / MapPolygon / MapCircle / .mapStyle は MapKit の SwiftUI API
 import WatchKit
 
@@ -40,11 +52,11 @@ struct ContentView: View {
                 VStack(spacing: 4) {
                     Image(systemName: "iphone.radiowaves.left.and.right")
                         .font(.system(size: 18, weight: .bold))
-                    Text("iPhoneと接続中")
+                    Text(WatchL10n.t("iPhoneと接続中", "Connecting to iPhone"))
                         .font(.system(size: 10, weight: .semibold))
                     // 10秒たっても届かないときだけ、次にやることを1行だけ出す
                     if model.showHint {
-                        Text("iPhoneのアプリを開いてね")
+                        Text(WatchL10n.t("iPhoneのアプリを開いてね", "Open the app on iPhone"))
                             .font(.system(size: 9))
                             .opacity(0.8)
                     }
@@ -64,7 +76,9 @@ struct ContentView: View {
                         Circle()
                             .fill(model.marking ? Color.white : Color.gray)
                             .frame(width: 8, height: 8)
-                        Text(model.marking ? "マーキング ON" : "停止中")
+                        Text(model.marking
+                            ? WatchL10n.t("マーキング ON", "Marking ON")
+                            : WatchL10n.t("停止中", "Off"))
                             .font(.system(size: 12, weight: .bold))
                     }
                     .frame(maxWidth: .infinity, minHeight: 40)

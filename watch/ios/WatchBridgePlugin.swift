@@ -237,7 +237,11 @@ enum SilentNotifier {
                 || settings.authorizationStatus == .provisional else { return }
 
             let content = UNMutableNotificationContent()
-            content.title = kind == "steal" ? "陣地を奪われました" : "陣地を獲得しました"
+            // 表示言語（ja / ja-* 以外は英語）。iPhone側の i18n.js と同じ判定
+            let isJapanese = (Locale.preferredLanguages.first ?? "ja").lowercased().hasPrefix("ja")
+            content.title = kind == "steal"
+                ? (isJapanese ? "陣地を奪われました" : "Territory lost")
+                : (isJapanese ? "陣地を獲得しました" : "Territory claimed")
             content.body = body
             content.sound = UNNotificationSound(named: UNNotificationSoundName(soundFileName))
             content.threadIdentifier = "territory"
