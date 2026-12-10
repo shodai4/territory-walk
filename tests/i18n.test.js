@@ -183,6 +183,15 @@ test('動的文言: カウントダウン・マス数・戦績・順位が英語
         ['あと 500 コイン足りません', '500 coins short'],
         ['ポスターチケットを1枚消費しました (残り: 2枚)', 'Poster ticket used (2 left)'],
         ['リワード付与まで: 3秒', 'Reward in: 3s'],
+        ['1マス', '1 tile'],
+        ['2マス', '2 tiles'],
+        ['1日', '1 day'],
+        ['[深夜の徘徊者]', '[Midnight Wanderer]'],
+        ['[称号なし]', '[称号なし]'],
+        ['Black 獲得マス:', 'Black:'],
+        ['あなたの開拓貢献:', 'Yours:'],
+        ['画面下部バナー広告を完全消去 ＆', 'Removes the bottom banner &'],
+        ['動画リワード待ち受け不要', 'video rewards without waiting'],
         ['DAY 5', 'DAY 5']
     ];
     cases.forEach(([input, expected]) => {
