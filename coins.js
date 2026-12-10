@@ -17,6 +17,15 @@
 const SHARE_HASHTAGS = ['#テリウォーク', '#テリトリーウォーク', '#TerritoryWalk'];
 
 /**
+ * 「1日」の区切りはJST。UTCの toISOString だと日本時間 0:00〜9:00 が前日扱いになり、
+ * デイリーボーナスの日付やXシェアの1日1回判定がズレる（海外TZ端末でも同じ基準に揃える）。
+ */
+function twJstDateKey(ms) {
+    const jst = new Date((ms === undefined ? Date.now() : ms) + 9 * 60 * 60 * 1000);
+    return `${jst.getUTCFullYear()}-${String(jst.getUTCMonth() + 1).padStart(2, '0')}-${String(jst.getUTCDate()).padStart(2, '0')}`;
+}
+
+/**
  * シェア文言から誘導する App Store の短縮URL（2026-11-22 の集客改善）。
  * 2026-11-27、翔大さんの指示「共有の時のツイート文は App Store のURLのみ。ブラウザ版は秘匿」。
  * 長い共有URLだと「アプリを入れてもらう」まで届かないうえ、ブラウザ版を出さないため、
@@ -689,7 +698,7 @@ class CoinManager {
 
     // --- Step-Up Walking Bonus System ---
     getStepUpBonusInfo() {
-        const todayStr = new Date().toISOString().split('T')[0];
+        const todayStr = twJstDateKey();
         const lastDate = localStorage.getItem('tw_stepup_date');
         let todayCount = parseInt(localStorage.getItem('tw_today_claimed_count') || '0', 10);
 
@@ -730,7 +739,7 @@ class CoinManager {
     }
 
     incrementTodayClaimCount() {
-        const todayStr = new Date().toISOString().split('T')[0];
+        const todayStr = twJstDateKey();
         const lastDate = localStorage.getItem('tw_stepup_date');
         let todayCount = parseInt(localStorage.getItem('tw_today_claimed_count') || '0', 10);
 
@@ -964,7 +973,9 @@ class CoinManager {
      * @returns {Promise<'shared'|'opened'|'copied'|'cancelled'|'failed'>}
      */
     static async shareText(text, title = 'テリトリーウォーク') {
-        const body = String(text == null ? '' : text);
+        // 表示言語が英語なら文面も英語へ（日本語端末では従来どおり原文のまま）
+        const source = String(text == null ? '' : text);
+        const body = typeof twTranslate === 'function' ? twTranslate(source) : source;
         const canUseShareSheet = typeof navigator !== 'undefined'
             && navigator
             && typeof navigator.share === 'function';
@@ -1002,13 +1013,13 @@ class CoinManager {
     }
 
     canShareToXToday() {
-        const today = new Date().toISOString().split('T')[0];
+        const today = twJstDateKey();
         const lastShare = localStorage.getItem('tw_last_x_share_date');
         return lastShare !== today;
     }
 
     shareToX() {
-        const today = new Date().toISOString().split('T')[0];
+        const today = twJstDateKey();
         const canEarn = this.canShareToXToday();
         
         const tiles = (this.app && this.app.statsManager && this.app.statsManager.stats) 
@@ -2003,5 +2014,5 @@ class CoinManager {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { CoinManager };
+    module.exports = { CoinManager, twJstDateKey };
 }

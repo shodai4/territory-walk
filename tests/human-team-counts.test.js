@@ -154,17 +154,18 @@ test('人数集計: オフラインなら RPC も通信もしない', async () =
     let rpcCalls = 0;
     let fetches = 0;
     const originalFetch = global.fetch;
-    const originalNavigator = global.navigator;
     global.fetch = async () => { fetches += 1; throw new Error('should not fetch'); };
-    global.navigator = { onLine: false };
+    // Node 21+ は global.navigator が getter のみで代入が無視されるため defineProperty で差し替える
+    const originalDescriptor = Object.getOwnPropertyDescriptor(global, 'navigator');
+    Object.defineProperty(global, 'navigator', { value: { onLine: false }, configurable: true, writable: true });
 
     try {
         const manager = createManager({ rpc: async () => { rpcCalls += 1; return { data: [{ black: 1, white: 1 }], error: null }; } });
         assert.equal(await manager.fetchUserTeamCounts(), null);
     } finally {
         global.fetch = originalFetch;
-        if (originalNavigator === undefined) delete global.navigator;
-        else global.navigator = originalNavigator;
+        if (originalDescriptor) Object.defineProperty(global, 'navigator', originalDescriptor);
+        else delete global.navigator;
     }
 
     assert.equal(rpcCalls, 0);

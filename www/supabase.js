@@ -46,23 +46,30 @@ function chooseBalancedTeam(counts) {
  * @param {Date} [date] 省略時は現在時刻
  * @returns {string}
  */
+const SUPABASE_JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const SUPABASE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Asia/Tokyo の ISO 週（例: 2026-W47）。
+ * 端末のタイムゾーン・ロケールに依存せず、UTCエポック + 9時間のJST壁時計から
+ * UTCゲッターだけで計算する（旧実装の toLocaleString 解析を廃止）。
+ * grid.js の isoWeekIdJst と同じ式で、どちらの端末でも同じ週IDになる。
+ */
 function computeIsoWeekId(date) {
     const base = date instanceof Date ? date : new Date();
-    const jstString = base.toLocaleString('en-US', { timeZone: 'Asia/Tokyo' });
-    const jstDate = new Date(jstString);
-
-    // Target Thursday in current week to calculate ISO week number
-    const target = new Date(jstDate.valueOf());
-    const dayNum = (jstDate.getDay() + 6) % 7; // Monday = 0, Sunday = 6
-    target.setDate(target.getDate() - dayNum + 3);
-
-    const firstThursday = new Date(target.getFullYear(), 0, 4);
-    const firstThursdayDayNum = (firstThursday.getDay() + 6) % 7;
-    firstThursday.setDate(firstThursday.getDate() - firstThursdayDayNum + 3);
-
-    const weekNum = Math.round(((target - firstThursday) / 86400000 - 3) / 7) + 1;
-
-    return `${target.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
+    const jst = new Date(base.getTime() + SUPABASE_JST_OFFSET_MS);
+    const daysSinceMonday = (jst.getUTCDay() + 6) % 7; // 月曜=0 … 日曜=6
+    const thursday = new Date(Date.UTC(
+        jst.getUTCFullYear(),
+        jst.getUTCMonth(),
+        jst.getUTCDate() - daysSinceMonday + 3
+    ));
+    const year = thursday.getUTCFullYear();
+    const jan4 = new Date(Date.UTC(year, 0, 4));
+    const jan4Day = (jan4.getUTCDay() + 6) % 7;
+    const week1Monday = Date.UTC(year, 0, 4 - jan4Day);
+    const weekNum = Math.floor((thursday.getTime() - week1Monday) / SUPABASE_WEEK_MS) + 1;
+    return `${year}-W${String(weekNum).padStart(2, '0')}`;
 }
 
 class SupabaseManager {

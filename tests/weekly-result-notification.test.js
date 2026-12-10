@@ -42,53 +42,46 @@ function createMemoryStorage() {
     };
 }
 
-/** 月曜=1 … 日曜=0（ローカル時刻） */
-function localDate(text) {
-    // 端末のローカル時刻で組み立てる（実行環境の TZ に依存しない）
-    const [y, m, d, hh, mm] = text.split(/[-T:]/).map(Number);
-    return new Date(y, m - 1, d, hh, mm, 0, 0);
+/** JST（Asia/Tokyo）の壁時計で指定した時刻。実行環境の TZ に依存しない。 */
+function jstDate(text) {
+    return new Date(text.length === 16 ? `${text}:00+09:00` : `${text}+09:00`);
 }
 
 /* ------------------------------------------------------------------ *
  * 1: 次の月曜 09:00
  * ------------------------------------------------------------------ */
 
-test('予約時刻: 平日（水曜）なら次の月曜09:00', () => {
-    const next = nextWeeklyResultTime(localDate('2026-11-18T12:00')); // 水曜
-    assert.equal(next.getDay(), 1, '月曜');
-    assert.equal(next.getDate(), 23);
-    assert.equal(next.getHours(), WEEKLY_RESULT_HOUR);
-    assert.equal(next.getMinutes(), WEEKLY_RESULT_MINUTE);
+test('予約時刻: 平日（水曜）なら次の月曜09:00 JST（絶対時刻で確認）', () => {
+    const next = nextWeeklyResultTime(jstDate('2026-11-18T12:00')); // 水曜
+    assert.equal(next.toISOString(), '2026-11-23T00:00:00.000Z', '月曜09:00 JST = 月曜00:00 UTC');
+    assert.equal(WEEKLY_RESULT_HOUR, 9);
+    assert.equal(WEEKLY_RESULT_MINUTE, 0);
 });
 
-test('予約時刻: 月曜の朝（09:00前）なら当日09:00', () => {
-    const next = nextWeeklyResultTime(localDate('2026-11-16T07:30'));
-    assert.equal(next.getDay(), 1);
-    assert.equal(next.getDate(), 16);
-    assert.equal(next.getHours(), 9);
+test('予約時刻: 月曜の朝（09:00前）なら当日09:00 JST', () => {
+    const next = nextWeeklyResultTime(jstDate('2026-11-16T07:30'));
+    assert.equal(next.toISOString(), '2026-11-16T00:00:00.000Z');
 });
 
 test('予約時刻: 月曜の09:00を過ぎていたら翌週', () => {
-    const next = nextWeeklyResultTime(localDate('2026-11-16T10:00'));
-    assert.equal(next.getDay(), 1);
-    assert.equal(next.getDate(), 23);
-    assert.equal(next.getHours(), 9);
+    const next = nextWeeklyResultTime(jstDate('2026-11-16T10:00'));
+    assert.equal(next.toISOString(), '2026-11-23T00:00:00.000Z');
 });
 
-test('予約時刻: 日曜なら翌日（月曜）', () => {
-    const next = nextWeeklyResultTime(localDate('2026-11-22T22:00'));
-    assert.equal(next.getDay(), 1);
-    assert.equal(next.getDate(), 23);
+test('予約時刻: 日曜なら翌日（月曜）09:00 JST', () => {
+    const next = nextWeeklyResultTime(jstDate('2026-11-22T22:00'));
+    assert.equal(next.toISOString(), '2026-11-23T00:00:00.000Z');
 });
 
-test('予約時刻: 予約時刻は必ず未来になる', () => {
+test('予約時刻: 予約時刻は必ず未来になり、常に月曜09:00 JST', () => {
+    const start = jstDate('2026-11-16T00:00').getTime();
     for (let i = 0; i < 24 * 8; i += 1) {
-        const now = new Date(2026, 10, 16, 0, 0, 0, 0);
-        now.setHours(now.getHours() + i);
+        const now = new Date(start + i * 60 * 60 * 1000);
         const next = nextWeeklyResultTime(now);
-        assert.ok(next.getTime() > now.getTime(), `未来の時刻（${now.toString()}）`);
-        assert.equal(next.getDay(), 1);
-        assert.equal(next.getHours(), 9);
+        assert.ok(next.getTime() > now.getTime(), `未来の時刻（${now.toISOString()}）`);
+        const inJst = new Date(next.getTime() + 9 * 60 * 60 * 1000);
+        assert.equal(inJst.getUTCDay(), 1, '月曜');
+        assert.equal(inJst.getUTCHours(), 9, '09:00 JST');
     }
 });
 
@@ -97,7 +90,7 @@ test('予約時刻: 予約時刻は必ず未来になる', () => {
  * ------------------------------------------------------------------ */
 
 test('通知内容: 無音（sound を指定しない）で、同じIDの1件だけ', () => {
-    const payload = buildWeeklyResultNotification('2026-W47', localDate('2026-11-18T12:00'));
+    const payload = buildWeeklyResultNotification('2026-W47', jstDate('2026-11-18T12:00'));
     assert.equal(payload.id, WEEKLY_RESULT_NOTIFICATION_ID);
     assert.equal(Object.prototype.hasOwnProperty.call(payload, 'sound'), false,
         'sound を持たせない＝iOSは無音で通知センターに入れる');

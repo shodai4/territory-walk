@@ -25,23 +25,34 @@ const WEEKLY_RESULT_HOUR = 9;
 const WEEKLY_RESULT_MINUTE = 0;
 const WEEKLY_RESULT_THREAD = 'territory-weekly-result';
 
+// 日本時間の固定オフセット（DSTなし）。端末のタイムゾーンに依存させないための基準。
+const WEEKLY_JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const WEEKLY_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
 /**
- * 次の「月曜 09:00」を返す（端末のローカル時刻）。
- * 月曜の 09:00 前なら当日、それ以降なら翌週の月曜。
+ * 次の「月曜 09:00 JST」を返す（グローバル共通の絶対時刻）。
+ *
+ * 週次リセットは月曜 00:00 JST。結果通知はその9時間後＝月曜 09:00 JST。
+ * 端末のローカル時刻で組み立てると、UTC+10以上の地域（豪州・NZ等）では
+ * リセット前に通知が来てしまうため、UTCエポック基準の計算に統一する。
+ * 月曜の 09:00 JST 前なら当日、それ以降なら翌週の月曜。
  */
 function nextWeeklyResultTime(now = new Date()) {
-    const base = new Date(now.getTime());
-    const result = new Date(base.getTime());
-    result.setHours(WEEKLY_RESULT_HOUR, WEEKLY_RESULT_MINUTE, 0, 0);
+    const nowMs = now instanceof Date ? now.getTime() : Number(now);
+    const jst = new Date(nowMs + WEEKLY_JST_OFFSET_MS);
+    const daysSinceMonday = (jst.getUTCDay() + 6) % 7; // 月曜=0 … 日曜=6
+    // 今週の月曜 00:00 JST をUTCで表した時刻
+    const weekStartJstMidnight = Date.UTC(
+        jst.getUTCFullYear(),
+        jst.getUTCMonth(),
+        jst.getUTCDate() - daysSinceMonday
+    ) - WEEKLY_JST_OFFSET_MS;
 
-    const daysUntilMonday = (8 - result.getDay()) % 7; // 月曜(1) まで何日か（月曜なら 0）
-    result.setDate(result.getDate() + daysUntilMonday);
-
-    // 今日が月曜でも 09:00 を過ぎていたら翌週へ
-    if (result.getTime() <= base.getTime()) {
-        result.setDate(result.getDate() + 7);
-    }
-    return result;
+    let at = weekStartJstMidnight
+        + WEEKLY_RESULT_HOUR * 60 * 60 * 1000
+        + WEEKLY_RESULT_MINUTE * 60 * 1000;
+    while (at <= nowMs) at += WEEKLY_WEEK_MS;
+    return new Date(at);
 }
 
 /**
@@ -50,12 +61,13 @@ function nextWeeklyResultTime(now = new Date()) {
  */
 function buildWeeklyResultNotification(prevWeekId, now = new Date()) {
     const at = nextWeeklyResultTime(now);
+    const translate = (typeof twTranslate === 'function') ? twTranslate : (value) => value;
     return {
         id: WEEKLY_RESULT_NOTIFICATION_ID,
-        title: '先週のシーズン結果',
+        title: translate('先週のシーズン結果'),
         body: prevWeekId
-            ? `${prevWeekId} の対戦が決着しました。タップして結果を見る`
-            : '先週の対戦が決着しました。タップして結果を見る',
+            ? translate(`${prevWeekId} の対戦が決着しました。タップして結果を見る`)
+            : translate('先週の対戦が決着しました。タップして結果を見る'),
         schedule: { at, repeats: false },
         threadIdentifier: WEEKLY_RESULT_THREAD,
         // アプリを開いている間に重ねて出さない（画面には既存の結果モーダルが出る）

@@ -498,7 +498,7 @@ class TerritoryWalkAppStats extends TerritoryWalkAppMap {
             <li class="flex items-center justify-between py-2 px-2.5 rounded-lg border-b border-zinc-800/80 ${isMe ? 'bg-amber-500/10 border-amber-500/30' : 'hover:bg-zinc-800/40'} text-xs">
                 <div class="flex items-center gap-2 min-w-0 pr-2">
                     <span class="font-bold font-mono text-xs ${idx < 3 ? 'text-amber-400' : 'text-zinc-400'} shrink-0 w-4 text-right">${idx + 1}</span>
-                    <span class="truncate font-medium text-zinc-200">${parsed.name}</span>
+                    <span class="truncate font-medium text-zinc-200" data-tw-raw>${parsed.name}</span>
                     ${parsed.title ? `<span class="text-[9px] px-1.5 py-0.5 bg-zinc-800 border border-zinc-700 text-amber-400 rounded shrink-0 font-mono font-normal">${parsed.title}</span>` : ''}
                     ${isMe ? '<span class="text-[9px] bg-amber-400 text-black px-1.5 py-0.5 rounded font-bold shrink-0 font-mono">YOU</span>' : ''}
                 </div>
@@ -526,7 +526,7 @@ class TerritoryWalkAppStats extends TerritoryWalkAppMap {
                     <li class="flex items-center justify-between py-2 px-2.5 rounded-lg border-b border-zinc-800/80 ${isMe ? 'bg-amber-500/10 border-amber-500/30' : 'hover:bg-zinc-800/40'} text-xs">
                         <div class="flex items-center gap-2 min-w-0 pr-2">
                             <span class="font-bold font-mono text-xs ${idx < 3 ? 'text-amber-400' : 'text-zinc-400'} shrink-0 w-4 text-right">${idx + 1}</span>
-                            <span class="truncate font-medium text-zinc-200">${parsed.name}</span>
+                            <span class="truncate font-medium text-zinc-200" data-tw-raw>${parsed.name}</span>
                             ${parsed.title ? `<span class="text-[9px] px-1.5 py-0.5 bg-zinc-800 border border-zinc-700 text-amber-400 rounded shrink-0 font-mono font-normal">${parsed.title}</span>` : ''}
                             ${isMe ? '<span class="text-[9px] bg-amber-400 text-black px-1.5 py-0.5 rounded font-bold shrink-0 font-mono">YOU</span>' : ''}
                         </div>
@@ -550,7 +550,7 @@ class TerritoryWalkAppStats extends TerritoryWalkAppMap {
                     <li class="flex items-center justify-between py-2 px-2.5 rounded-lg border-b border-zinc-800/80 ${isMe ? 'bg-amber-500/10 border-amber-500/30' : 'hover:bg-zinc-800/40'} text-xs">
                         <div class="flex items-center gap-2 min-w-0 pr-2">
                             <span class="font-bold font-mono text-xs ${idx < 3 ? 'text-emerald-400' : 'text-zinc-400'} shrink-0 w-4 text-right">${idx + 1}</span>
-                            <span class="truncate font-medium text-zinc-200">${parsed.name}</span>
+                            <span class="truncate font-medium text-zinc-200" data-tw-raw>${parsed.name}</span>
                             ${parsed.title ? `<span class="text-[9px] px-1.5 py-0.5 bg-zinc-800 border border-zinc-700 text-amber-400 rounded shrink-0 font-mono font-normal">${parsed.title}</span>` : ''}
                             ${isMe ? '<span class="text-[9px] bg-amber-400 text-black px-1.5 py-0.5 rounded font-bold shrink-0 font-mono">YOU</span>' : ''}
                         </div>

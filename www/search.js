@@ -170,7 +170,7 @@ class SearchManager {
                     <div class="min-w-0 flex-1">
                         <div class="font-bold text-xs text-zinc-100 flex items-center gap-1.5 truncate">
                             <span class="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0"></span>
-                            <span class="truncate">${displayName}</span>
+                            <span class="truncate" data-tw-raw>${displayName}</span>
                         </div>
                         <div class="text-[10px] text-zinc-400 font-mono truncate mt-0.5">${fullAddr}</div>
                     </div>

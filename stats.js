@@ -102,13 +102,19 @@ class StatsManager {
     }
 
     checkDailyLoginBonus() {
-        const today = new Date().toISOString().split('T')[0];
+        // 「1日」の区切りはJST（UTCの toISOString だと日本時間 0:00〜9:00 が前日扱いになり連続日数がズレる）
+        const jstDateKey = (ms) => {
+            const jst = new Date(ms + 9 * 60 * 60 * 1000);
+            return `${jst.getUTCFullYear()}-${String(jst.getUTCMonth() + 1).padStart(2, '0')}-${String(jst.getUTCDate()).padStart(2, '0')}`;
+        };
+        const nowMs = Date.now();
+        const today = jstDateKey(nowMs);
         const lastLogin = localStorage.getItem('tw_last_login');
         let streak = parseInt(localStorage.getItem('tw_login_streak') || '0', 10);
         let totalDays = parseInt(localStorage.getItem('tw_total_login_days') || '0', 10);
 
         if (lastLogin !== today) {
-            const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+            const yesterday = jstDateKey(nowMs - 86400000);
             streak = (lastLogin === yesterday) ? (streak + 1) : 1;
             totalDays = totalDays + 1;
 

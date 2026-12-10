@@ -1,0 +1,907 @@
+/**
+ * TERRITORY WALK - i18n-en.js
+ * 英語表示用の文言テーブル（日本語の原文をキーにする）。
+ *
+ * 方針（翔大さんのUI方針）:
+ *   - 引き算の美学・高密度。英語は日本語より長くならない範囲で短く自然に。
+ *   - ボタン・ラベルは1行に収まる長さ（おおむね日本語の文字数×1.6以内）。
+ *   - 固有名詞（お絵描き楽しも委員会・テリウォーク）はそのまま残す。
+ *   - 数字を含む文言は patterns（正規表現）で受ける。
+ *
+ * このファイルは i18n.js（エンジン）より先に読み込む。
+ */
+(function (root, factory) {
+    const data = factory();
+    if (typeof module === 'object' && module.exports) module.exports = data;
+    if (root) root.TW_I18N_EN = data;
+})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function () {
+    'use strict';
+
+    /** 「Black (黒)」「白組」のような日本語注記を落として英語のチーム名にする */
+    function cleanTeam(label) {
+        const name = String(label || '')
+            .replace(/\s*[（(]\s*[黒白]\s*[）)]/g, '')
+            .replace(/組$/, '')
+            .trim();
+        if (name === '黒') return 'Black';
+        if (name === '白') return 'White';
+        return name;
+    }
+
+    /** 完全一致（空白は i18n.js 側で正規化してから照合する） */
+    const messages = {
+        /* ---------------- 共通・ヘッダー ---------------- */
+        'TERRITORY WALK - 白黒歩行陣取りアプリ': 'TERRITORY WALK - Walk & Claim',
+        'YOU (黒陣営)': 'YOU (BLACK)',
+        'YOU (白陣営)': 'YOU (WHITE)',
+        '0マス同期待ち': '0 tiles queued',
+        '0 マス': '0 tiles',
+        '0勝 0敗': '0W 0L',
+        'MENUで自由にカスタマイズ': 'Customize it all from MENU',
+        'SKIN: 標準': 'SKIN: Default',
+        '検索': 'Search',
+        '閉じる': 'Close',
+        '保存': 'Save',
+        '保存中...': 'Saving...',
+        '保存完了': 'Saved',
+        'コピー': 'Copy',
+        '適用': 'Apply',
+        '購入': 'Buy',
+        '所持': 'Owned',
+        '登録済み': 'Added',
+        '未登録': 'Not set',
+        'マス': 'tiles',
+        '人': 'players',
+        '黒': 'Black',
+        '白': 'White',
+        '黒チーム': 'Black team',
+        '白チーム': 'White team',
+        '% ／ 白': '% / White ',
+
+        /* ---------------- 位置情報・バナー ---------------- */
+        '位置情報がオフになっています': 'Location services are off',
+        '端末の「設定 ＞ テリウォーク ＞ 位置情報」を「常に許可」にすると、画面を消しても陣地を獲得できます':
+            'Set Settings > テリウォーク > Location to Always to claim tiles with the screen off',
+        '再確認': 'Retry',
+        'マーキング一時停止中（タップで再開）': 'Marking paused (tap to resume)',
+        '歩いても陣地は増えません。地図・検索・ショップはそのまま使えます':
+            'Walking no longer adds tiles. Map, search and shop still work.',
+        '再開': 'Resume',
+        '表示名を設定できます': 'Set a display name',
+        'ランキングやシェアにこの名前が出ます（未設定はIDのまま）':
+            'Shown in rankings and shares (your ID until then)',
+        'あとで': 'Later',
+        '名前をつける': 'Set name',
+        'マーキング': 'Marking',
+        '街を歩いて白黒陣地を開拓': 'Walk the city. Claim it in black and white.',
+        '広告を消す': 'Remove ads',
+
+        /* ---------------- ルール ---------------- */
+        '歩いて陣地を広げる': 'Walk to claim ground',
+        'あなたが歩いた場所（約100m四方）が自陣営の色（BlackまたはWhite）に塗り変わります。':
+            "Every ~100 m square you walk turns your team's color, Black or White.",
+        '相手の陣地を奪取': 'Take enemy ground',
+        '相手チームのマスに踏み込むと、その場で自陣営の色へ塗り替えて相手のマスを奪い返せます。':
+            'Step on an enemy tile and it flips to your color on the spot.',
+        '毎週月曜0時にリセット': 'Resets every Monday at 0:00',
+        '毎週月曜午前0時（JST）に陣営とマップが全リセットされ、新たな戦いがスタートします。':
+            'Every Monday 00:00 JST the map and teams reset and a new battle begins.',
+        '右上のMENUから「スキンテーマ変更」「ランキング確認」「地図ON/OFF」を設定できます。':
+            'From MENU (top right) change skins, check rankings and toggle the map.',
+        '勝敗は歩いたマスだけで集計': 'Only walked tiles decide the win',
+        '地図上の初期配置はプライバシー保護のダミーです。勝敗は今週実際に塗られたマスだけで決まります。':
+            'Initial map colors are privacy decoys. Only tiles actually painted this week decide the result.',
+        'ゲームをはじめる': 'Start game',
+
+        /* ---------------- 初回チーム決定 ---------------- */
+        'あなたの陣営が決定しました！': 'Your team is set!',
+        'BLACK（黒）陣営': 'BLACK team',
+        'WHITE（白）陣営': 'WHITE team',
+        'Black (黒) 陣営': 'Black team',
+        'White (白) 陣営': 'White team',
+        'Black (黒)': 'Black',
+        'White (白)': 'White',
+        'オートバランサーにより、': 'Auto-balancing put you on the ',
+        'あなたは白陣営に配属されました。': 'WHITE team.',
+        'あなたは黒陣営に配属されました。': 'BLACK team.',
+        'あなたの所属陣営が決まりました。': 'Your team is set.',
+        '街を歩いた場所がこの色の陣地になります。': 'The streets you walk become tiles in this color.',
+        '街を歩いた場所が白の陣地になります。': 'The streets you walk turn white.',
+        '街を歩いた場所が黒の陣地になります。': 'The streets you walk turn black.',
+        'ゲーム開始': 'Start',
+        'ゲーム開始を押すと、位置情報と広告の許可を確認します':
+            'Location and ad permissions are checked when you start',
+
+        /* ---------------- ヘッダー・同期 ---------------- */
+        '仮想散歩 OFF': 'Virtual walk OFF',
+        '仮想散歩コントローラー (D-Pad)': 'Virtual walk (D-Pad)',
+        '十字キーとチーム即時切替': 'D-Pad & instant team switch',
+        'Blackに変更': 'To Black',
+        'Whiteに変更': 'To White',
+        'チーム即時変更:': 'Instant team:',
+        'オフライン': 'Offline',
+        'コイン操作検証:': 'Coin test:',
+        '画面プレビュー検証:': 'Preview test:',
+        '陣地リセット検証:': 'Tile reset test:',
+        '購入アイテム検証:': 'Purchase test:',
+
+        /* ---------------- MENU ---------------- */
+        'ランキング・マイ戦績': 'Rankings & stats',
+        'マイ戦績': 'My stats',
+        'ランキングやシェアに表示される名前です': 'Shown in rankings and shares',
+        '非表示ピン（自宅・職場）': 'Hidden zones (home, work)',
+        '自宅や職場など、歩いた跡を見せたくない場所を半径で隠します。区域の中は':
+            'Hide places like home or work with a radius. Inside a zone, tiles are ',
+        '自分にも塗られず、スコアにも入りません': 'not painted for you either and not scored',
+        '。座標は少しずらしてこの端末だけに保存し、サーバーには送りません。':
+            '. Coordinates are offset slightly, kept on this device only, never sent.',
+        'まだ登録はありません（最大5個まで無料）': 'No zones yet (up to 5, free)',
+        '現在地で登録': 'Add current spot',
+        '地図タップで登録': 'Tap map to add',
+        '省電力モード': 'Power saving',
+        '更新間隔 40m・電池を節約': '40 m updates · saves battery',
+        '歩行・陣取り': 'Walking · territory',
+        'テーマ・マップ設定': 'Theme & map',
+        'マステーマ': 'Tile themes',
+        '背景地図カラー': 'Map color',
+        'デバッグモード': 'Debug mode',
+        '結果発表プレビュー': 'Result preview',
+        'チームリセットプレビュー': 'Season reset preview',
+        '全陣地を白紙リセット': 'Wipe all tiles',
+        '地図・保存データ・未送信キューを空にし、当週のサーバー記録も削除します（確認ダイアログあり）':
+            "Clears local tiles, cached data, the send queue and this week's server records (asks first)",
+        'シーズン ＆ チーム': 'Season & team',
+        'チームの登録人数': 'Registered players',
+        '毎週月曜 00:00 JST に全マスと陣営がリセットされます':
+            'Tiles and teams reset every Monday 00:00 JST',
+        '前週の勝敗リザルトを見る': "See last week's result",
+        '月曜の結果通知（無音）': 'Monday result alert (silent)',
+        '引き継ぎコード': 'Transfer code',
+        '引き継ぐ': 'Transfer',
+        '招待コード': 'Invite code',
+        'ショップ ＆ コイン獲得': 'Shop & coins',
+        '遊び方': 'How to play',
+        'プライバシーポリシー': 'Privacy Policy',
+        '利用規約': 'Terms of Use',
+        'サポート': 'Support',
+
+        /* ---------------- 戦況詳細 ---------------- */
+        '今週の戦況詳細': "This week's battle",
+        '今週塗られたマス数': 'Tiles painted this week',
+        '全国の週次塗り替えから集計': 'Tallied from weekly national claims',
+        '黒・白に振り分けられた登録メンバーの人数です': 'Players assigned to Black and White',
+        'チームの登録人数を取得できませんでした': 'Could not load registered players',
+        '最新の集計を取得できませんでした（オフライン）。マス数はこの端末が読み込んだ範囲の値です':
+            'Live tally unavailable (offline). Tile counts cover only what this device loaded.',
+        '通信できないため、マス数はこの端末が読み込んだ範囲の値です（登録人数は黒・白の配属人数）':
+            'Offline: tile counts cover what this device loaded (players are team assignments).',
+        '登録人数を取得できませんでした。マス数は全国の週次塗り替えから集計しています':
+            'Registered players unavailable. Tile counts come from national weekly claims.',
+        '全国集計がまだ取得できていないため、マス数はこの端末が読み込んだ範囲の値です':
+            'National tally not loaded yet; tile counts cover this device only.',
+        '登録人数は黒・白に振り分けられた総人数、マス数は全国の週次塗り替えから集計しています':
+            'Players are team assignments; tile counts come from national weekly claims.',
+        '今の戦況をシェア': 'Share the battle',
+        '今週の戦況詳細を開く': "Open this week's battle",
+        'タップで今週の戦況詳細': "Tap for this week's battle",
+        'マスを塗ると全国の対戦が始まります': 'Paint a tile to join the national battle',
+        '黒 0マス ÷ 合計 0マス = 50%': 'Black 0 ÷ 0 tiles = 50%',
+        '戦況サマリー': 'Battle summary',
+
+        /* ---------------- シーズン結果 ---------------- */
+        'TERRITORY WALK シーズン結果': 'TERRITORY WALK season result',
+        '集計中...': 'Tallying...',
+        '記録なし': 'No record',
+        '対戦なし': 'No battle',
+        '前週のシーズン対戦が決着しました': "Last week's season has ended",
+        '今シーズン終了時のリアルタイム判定シミュレーション': 'Live simulation as the season ends',
+        'DRAW (引き分け)': 'DRAW',
+        'VICTORY (勝利陣営)': 'VICTORY',
+        'DEFEAT (敗北陣営)': 'DEFEAT',
+        '黒 勝利': 'Black wins',
+        '白 勝利': 'White wins',
+        '引き分け': 'Draw',
+        '未参加': 'Not joined',
+        '過去の週次バトル履歴': 'Past weekly battles',
+        '過去のバトル履歴を取得できませんでした': 'Could not load battle history',
+        '過去のバトル履歴はまだありません': 'No past battles yet',
+        '読み込み中...': 'Loading...',
+        'Xで結果を共有': 'Share result on X',
+
+        /* ---------------- ショップ ---------------- */
+        'ショップ': 'Shop',
+        'EARN': 'EARN',
+        'コインパック': 'Coin packs',
+        'マステーマ（スキン）': 'Tile themes',
+        '限定称号': 'Limited titles',
+        '便利機能': 'Perks',
+        '動画リワード': 'Video reward',
+        '動画を見る': 'Watch video',
+        '1日1回 Xシェア': 'One X share per day',
+        '1日1回 Xシェアボーナス:': 'Daily X share bonus:',
+        'Xでシェア': 'Share on X',
+        '友達招待': 'Invite friends',
+        '双方 +1,000 COIN': '+1,000 COIN each',
+        '招待コードを入力': 'Enter invite code',
+        '招待する': 'Invite',
+        'あなたの招待コード:': 'Your invite code:',
+        '広告完全非表示＆動画リワードの待ち時間なし': 'No ads, no video wait',
+        '限定スキン使い放題（ネオン・ゴールド・レトロ）': 'All limited skins (Neon, Gold, Retro)',
+        'サポーターゴールドバッジ付与': 'Supporter gold badge',
+        '陣地ポスター出力（高画質PNG）が無制限': 'Unlimited high-res territory posters',
+        '称号': 'Titles',
+        '機能': 'Perks',
+        'テーマ': 'Themes',
+        '購入アイテムをリセット (初期状態に戻す)': 'Reset purchases (back to default)',
+        '※付加機能のみ。歩行ルールには影響しません。': 'Add-on only. Never affects the walking rules.',
+        '※表示名の前にセットできる限定称号です。': 'A limited title shown before your name.',
+        '※課金で勝敗は変わりません': 'Purchases never decide wins.',
+        'Current plan': 'Current plan',
+        '選択中': 'Selected',
+        '適用中': 'In use',
+        'セット中': 'Set',
+        '解放済み': 'Unlocked',
+        '解除する': 'Clear',
+        '確認中…': 'Checking…',
+        'コードを有効化': 'Activate code',
+        'コードを入力': 'Enter code',
+
+        /* ---------------- スキン・称号名 ---------------- */
+        '標準': 'Default',
+        'レトロ': 'Retro',
+        'サクラ': 'Sakura',
+        'モノトーン': 'Monotone',
+        'クリムゾン': 'Crimson',
+        'ネオン': 'Neon',
+        'ゴールド': 'Gold',
+        'サイバー': 'Cyber',
+        '白と黒のクラシックカラー': 'Classic black and white',
+        'ライムグリーンとダーク': 'Lime green and dark',
+        '桜ピンクと翡翠ミント': 'Sakura pink and jade mint',
+        '完全白黒の濃淡': 'Pure monochrome shades',
+        '深紅とダーク': 'Deep crimson and dark',
+        'シアンとマゼンタ': 'Cyan and magenta',
+        'シャンパンゴールド': 'Champagne gold',
+        'パープルとブルー': 'Purple and blue',
+        'モノクロ': 'Monochrome',
+        '地図非表示': 'No map',
+        'ダーク': 'Dark',
+        'ストリート': 'Street',
+        'セピア': 'Sepia',
+        '白黒の地図': 'Black-and-white map',
+        '地図を隠して陣地に集中': 'Hide the map, focus on tiles',
+        '落ち着いた暗色の地図': 'Calm dark map',
+        '明るい標準地図': 'Bright standard map',
+        '古地図風の暖色': 'Warm old-map tone',
+
+        /* ---------------- 称号（ショップ） ---------------- */
+        '初陣': 'First Sortie',
+        '深夜の徘徊者': 'Midnight Wanderer',
+        '月明かりの街を静寂に歩く者': 'One who walks moonlit streets in silence',
+        '路地裏の案内人': 'Backstreet Guide',
+        '大通りを外れ未知の小径を行く者': 'One who leaves the main road for unknown paths',
+        '朝露のウォーカー': 'Dew Walker',
+        '早朝の澄んだ空気で歩き出す者': 'One who sets out in clear early air',
+        '地図の魔術師': 'Map Magician',
+        '幾何学の境界を操る達人': 'Master of geometric borders',
+        'コンパスの導き手': 'Compass Guide',
+        '羅針盤のままに未知の街へ歩く者': 'One who follows the compass into unknown towns',
+        '境界線の支配者': 'Border Ruler',
+        '隣り合う陣地の狭間を巧みに制する者': 'One who rules the gaps between rival tiles',
+        'ストリートファイター': 'Street Fighter',
+        '幾多の奪還戦を制した猛者': 'Veteran of countless reclaim battles',
+        '市街地の戦術家': 'City Tactician',
+        '街の構造を読み効率よく広げる者': 'One who reads the city and expands efficiently',
+        '戦術の立案者': 'Strategist',
+        '盤面全体を見渡し最適解を導く頭脳': 'A mind that sees the whole board',
+        'コイン長者': 'Coin Magnate',
+        '歩きとリワードで莫大な富を築いた者': 'One who built a fortune by walking',
+        '孤高の開拓王': 'Lone Pioneer King',
+        '己の足跡だけで帝国を築く者': 'One who builds an empire on footsteps alone',
+        'ナスカの末裔': 'Heir of Nazca',
+        '大地に壮大な紋様を刻む者': 'One who etches vast patterns into the earth',
+        '天駆ける旅人': 'Sky-Running Traveler',
+        '果てなき地平を追う永遠の冒険者': 'An eternal adventurer chasing endless horizons',
+        'ウォーキングレジェンド': 'Walking Legend',
+        '歩行陣取りの頂点を極めし伝説': 'The legend at the summit of territory walking',
+        'テラ・コンクエスター': 'Terra Conqueror',
+        'すべての大地を塗り替える絶対的覇者（最上位）': 'Absolute ruler who repaints all land (top tier)',
+
+        /* ---------------- 称号（実績） ---------------- */
+        '三日坊主返上': 'Streak Starter',
+        '習慣の芽生え': 'Habit Sprout',
+        '週間ウォーカー': 'Weekly Walker',
+        '二桁の軌跡': 'Double-Digit Trail',
+        '継続の達人': 'Consistency Master',
+        '三週の鉄人': 'Three-Week Iron',
+        '月間マイスター': 'Monthly Meister',
+        '40日の歩み': 'Forty-Day March',
+        '季節の巡り手': 'Season Circler',
+        '75日の求道者': '75-Day Seeker',
+        '百日の求道者': 'Hundred-Day Seeker',
+        '150日の旅人': '150-Day Traveler',
+        '半年の覇者': 'Half-Year Champion',
+        '250日の鉄人': 'Two-Fifty-Day Iron',
+        '一年の一番星': 'First Star of the Year',
+        '散歩ビギナー': 'Walk Beginner',
+        '初級散歩人': 'Novice Walker',
+        '常連開拓者': 'Regular Pioneer',
+        'リピーター': 'Repeater',
+        '百戦錬磨': 'Battle-Hardened',
+        '永世ウォーカー': 'Eternal Walker',
+        '街の探索者': 'City Explorer',
+        'お散歩ルーキー': 'Stroll Rookie',
+        '街の開拓者': 'City Pioneer',
+        'ナスカの地上絵師': 'Nazca Line Artist',
+        'フロンティア': 'Frontier',
+        '大地の旅人': 'Earth Traveler',
+        '地平線の開拓者': 'Horizon Pioneer',
+        'ワールドランナー': 'World Runner',
+        '大陸の制圧者': 'Continent Taker',
+        '地球を歩く者': 'Earth Walker',
+        'スニークアタッカー': 'Sneak Attacker',
+        '奪還マスター': 'Reclaim Master',
+        '反撃の狼煙': 'Counterattack Smoke',
+        '逆転の策士': 'Comeback Schemer',
+        'エリアクラッシャー': 'Area Crusher',
+        '盤面の破壊神': 'Board Breaker',
+        '奪還の神髄': 'Reclaim Essence',
+        'リバーススナイパー': 'Reverse Sniper',
+        'エリアウォーカー': 'Area Walker',
+
+        /* ---------------- ショップ商品 ---------------- */
+        '週間ポスター (1回分)': 'Weekly poster (1 use)',
+        '今週の陣地をA4ポスターで保存': 'Save this week as an A4 poster',
+        '現在地ピン: シアン光彩': 'Location pin: cyan glow',
+        '現在地ピンにネオン光彩': 'Cyan neon glow on your location pin',
+        '現在地ピン: 黄金オーラ': 'Location pin: golden aura',
+        '現在地ピンが黄金に輝く': 'Your location pin glows gold',
+        'ポスター無制限パス': 'Unlimited poster pass',
+        'ポスター保存がいつでも無制限': 'Unlimited poster exports, anytime',
+        'ビギナーパック': 'Beginner pack',
+        '入門スキンや入門称号をすぐに購入': 'Grab starter skins and titles',
+        'スタンダードパック': 'Standard pack',
+        'サクラ・モノトーンと中級称号向け': 'Sakura, Monotone and mid titles',
+        'プレミアムパック': 'Premium pack',
+        '1番人気': 'Most popular',
+        'ネオンスキンや上位称号を一気に': 'Neon skin and high titles at once',
+        'アルティメットパック': 'Ultimate pack',
+        '最高効率': 'Best value',
+        '最上位サイバーと上位称号を一気に獲得できる超大容量パック！':
+            'Top Cyber skin and high titles in one huge pack!',
+        '広告完全非表示パス (Ad-Free Pro)': 'Ad-Free Pro',
+        '画面下部バナー広告を完全消去 & 動画リワードを待ち時間なし即時受け取り可能':
+            'Removes the bottom banner and gives video rewards instantly',
+        'パック特典で有効': 'Via pack',
+        '有効化済み': 'Active',
+        '買い切りパス': 'One-time pass',
+
+        /* ---------------- プライバシー ---------------- */
+        '非表示ピン': 'Hidden zones',
+        '自宅': 'Home',
+        '職場': 'Work',
+        '学校': 'School',
+        '実家': 'Family home',
+        '半径': 'Radius',
+        '削除': 'Delete',
+        'この地点で登録': 'Add this spot',
+        '地図をタップして中心を指定': 'Tap the map to pick a center',
+        '現在地が取得できていません': 'No location yet',
+        '非表示ピンは最大5個までです': 'Up to 5 hidden zones',
+
+        /* ---------------- 検索 ---------------- */
+        '地名・駅名で検索...': 'Search places or stations...',
+        '検索結果': 'Results',
+        '該当なし': 'No matches',
+
+        /* ---------------- 通知 ---------------- */
+        '先週のシーズン結果': "Last week's season result",
+        '先週の対戦が決着しました。タップして結果を見る': "Last week's battle ended. Tap to see the result.",
+        '毎週月曜9時に、無音で結果をお知らせします': 'Every Monday 9:00 JST, a silent result alert',
+        '通知の予約に失敗しました': 'Could not schedule the alert',
+        'この端末では通知を使えません': 'Notifications are unavailable on this device',
+        '通知が許可されていません（端末の設定から許可できます）':
+            'Notifications are off (allow them in Settings)',
+        '月曜の結果通知をオフにしました': 'Monday result alert off',
+        'OFF': 'OFF',
+
+        /* ---------------- デバッグ ---------------- */
+        '【デバッグ】全陣地を白紙リセットしますか？': '[Debug] Wipe all tiles?',
+        '【デバッグ】コインを 0 C にリセットしました': '[Debug] Coins reset to 0',
+        'デバッグ付与': 'Debug grant',
+        '【デバッグ】+1000 C を付与しました': '[Debug] +1000 C granted',
+        '【デバッグ】Black陣営に変更しました': '[Debug] Switched to Black',
+        '【デバッグ】White陣営に変更しました': '[Debug] Switched to White',
+        'デバッグツールが読み込まれていません': 'Debug tools are not loaded',
+        '白紙リセットに失敗しました': 'Wipe failed',
+        '【デバッグ】白紙リセットをキャンセルしました': '[Debug] Wipe cancelled',
+        '【デバッグ】白紙リセットは無効化されています': '[Debug] Wipe is disabled',
+        '全陣地を白紙化しました': 'All tiles wiped',
+        'ローカルの地図・保存データ・未送信キューを空にしました':
+            'Cleared local map, cached data and the send queue',
+        '【デバッグ】全陣地を白紙リセット': '[Debug] All tiles wiped',
+        '※周辺に他プレイヤーのマスが表示されている場合、それらもサーバーから消えます。':
+            'Nearby tiles from other players will also be deleted on the server.',
+        'この端末の陣地は元に戻せません。実行しますか？': 'This cannot be undone. Run it?',
+        '・ローカルの陣地': 'Local tiles',
+        '・未送信キュー': 'Send queue',
+
+        /* ---------------- 購入・IAP ---------------- */
+        'ストアでエラーが発生しました': 'Store error',
+        '時間をおいてもう一度お試しください': 'Please try again in a moment',
+        '購入処理中です': 'Purchase in progress',
+        '前の購入が完了するまでお待ちください': 'Wait for the previous purchase to finish',
+        '購入機能を読み込めませんでした': 'Could not load purchases',
+        'アプリを再起動しても直らない場合はサポートへご連絡ください':
+            'If a restart does not help, contact support',
+        '商品情報を読み込み中です': 'Loading products',
+        '通信状態のよい場所でもう一度お試しください': 'Try again where the connection is better',
+        '購入済みです': 'Already purchased',
+        '広告完全非表示パスはすでに有効です': 'Ad-Free Pro is already active',
+        '商品情報を読み込めませんでした': 'Could not load product info',
+        '購入処理に失敗しました': 'Purchase failed',
+        'App Store の設定をご確認ください': 'Check your App Store settings',
+        '購入の承認待ちです': 'Waiting for approval',
+        '承認されるとコインが付与されます': 'Coins arrive once approved',
+        '購入の反映に失敗しました': 'Could not apply the purchase',
+        '次回起動時にもう一度自動で反映します': 'It will retry automatically on next launch',
+        '購入を反映しました': 'Purchase applied',
+        '次回以降もコインは保持されます': 'Your coins stay from now on',
+        '購入の反映を保留しました': 'Purchase pending',
+        '次回起動時に自動で反映します': 'Applied automatically on next launch',
+        '購入の確認に失敗しました': 'Could not confirm the purchase',
+        '購入完了！広告完全非表示パス': 'Purchased! Ad-Free Pro',
+        '下部バナー広告を消去し動画スキップを適用しました':
+            'Bottom banner removed and video skip enabled',
+        '広告完全非表示（Ad-Free）も解放しました': 'Ad-Free is unlocked too',
+        '購入の復元が完了しました': 'Purchases restored',
+        '保存されている状態を同期しました': 'Synced the saved state',
+        '購入履歴の確認中...': 'Checking purchase history...',
+        '購入の復元に失敗しました': 'Restore failed',
+        'パック購入特典の広告完全非表示を再適用しました': 'Re-applied pack Ad-Free',
+        '広告完全非表示パスを再適用しました': 'Re-applied Ad-Free Pro',
+        '復元できる購入がありませんでした': 'Nothing to restore',
+        'コインパックは消耗型のため再付与できません': 'Coin packs are consumable and cannot be re-granted',
+        '購入状態を同期しました': 'Purchase state synced',
+        '購入アイテムリセット完了': 'Purchases reset',
+        'テーマ・機能・広告パスを初期化しました': 'Themes, perks and ad pass reset',
+        'リセットを完了できませんでした': 'Could not finish the reset',
+        'アプリを再起動しても直らない場合はサポートへ': 'If a restart does not help, contact support',
+        '購入の復元が完了しました (最新状態)': 'Purchases restored (up to date)',
+
+        /* ---------------- トースト・汎用 ---------------- */
+        'ポスターを生成中...': 'Generating poster...',
+        'ポスターの書き出しが完了しました': 'Poster exported',
+        'ポスターの書き出しに失敗しました。': 'Poster export failed.',
+        '仮想散歩中の位置に戻りました': 'Back to the virtual walk position',
+        '現在地に戻りました': 'Back at your location',
+        '最新の現在地を取得できませんでした': 'Could not get your current location',
+        '最後に分かっている位置に戻しました': 'Returned to the last known position',
+        '現在地を取得できませんでした': 'Could not get your location',
+        '位置情報の許可をご確認ください': 'Check location permission',
+        '位置情報の利用が許可されていません（端末の設定をご確認ください）':
+            'Location permission denied (check device settings)',
+        'テーマを変更しました': 'Theme changed',
+        '称号を解除しました': 'Title cleared',
+        '表示名を更新しました': 'Name updated',
+        '文面をコピーしました': 'Copied',
+        '共有できませんでした': 'Could not share',
+        '今週の記録はまだありません': 'No record this week',
+        '記録がありません': 'No records',
+        '今週のTOP10': 'Top 10 this week',
+        '歴代ランキング': 'All-time rankings',
+        '歴代開拓王 TOP10': 'Top 10 pioneers',
+        '歴代奪還王 TOP10': 'Top 10 reclaimers',
+        '未参加 (0マス)': 'Not joined (0 tiles)',
+        '集計中': 'Tallying',
+        '圏外': 'Unranked',
+        '集計エラー': 'Tally error',
+        '圏外 (0マス)': 'Unranked (0 tiles)',
+        '現在オフラインです': 'You are offline',
+        'オフライン (0マス)': 'Offline (0 tiles)',
+        '連続ログイン': 'Login streak',
+        '通算ログイン': 'Total logins',
+        '本日の開拓数で加算': "Bonus grows with today's tiles",
+        'デイリーログイン': 'Daily login',
+        '毎日自動付与': 'Granted daily',
+        '生涯開拓マス数': 'Lifetime tiles',
+        '陣地奪還数': 'Tiles reclaimed',
+        '通算バトル戦績:': 'All-time record:',
+        '逆転ボーナス:': 'Comeback bonus:',
+        'シーズン勝敗判定:': 'Season result:',
+        '表示名:': 'Name:',
+        '所属陣営:': 'Team:',
+        'あなたの所属陣営:': 'Your team:',
+        'あなたの順位:': 'Your rank:',
+        'あなたの開拓貢献:': 'Your tiles:',
+        'Black 獲得マス:': 'Black tiles:',
+        'White 獲得マス:': 'White tiles:',
+        '今週の戦果をシェア': 'Share this week',
+        'Xで現在の戦績をシェア': 'Share my stats on X',
+        '勝負は歩いた分だけで決まります！': 'Only your steps decide the win!',
+        'ここで買えるのは見た目や称号などの着せ替えだけ。': 'Only looks and titles are for sale.',
+        '買えるのは見た目や称号などの着せ替えだけ。': 'Only looks and titles are for sale.',
+        'コイン +1,000 COIN 付与': '+1,000 COIN',
+        'サポーター': 'Supporter',
+        'PRO': 'PRO',
+        'ー': '',
+
+        /* ---------------- 追加（HTML・属性） ---------------- */
+        'Created for お絵描き楽しも委員会（しょうだい）': 'Created for お絵描き楽しも委員会 (Shodai)',
+        'Presented by お絵描き楽しも委員会': 'Presented by お絵描き楽しも委員会',
+        '[DEBUG] 結果発表画面をプレビュー': '[DEBUG] Preview result screen',
+        '[DEBUG] チームリセット画面をプレビュー': '[DEBUG] Preview season reset',
+        'モノクロ・地図非表示は無償': 'Monochrome and no-map are free',
+        'コインをリセット (0 COIN)': 'Reset coins (0 COIN)',
+        '判定中...': 'Judging...',
+        'アプリを削除して再インストールしても、同じユーザーID・チーム・戦績で続けられます。機種変更は新しい端末でこのコードを入力してください。':
+            'You keep the same ID, team and record after reinstalling. On a new phone, enter this code.',
+        'あなたの引き継ぎコード': 'Your transfer code',
+        'コードの状態を確認中...': 'Checking code...',
+        '名前': 'Name',
+        'セット称号:': 'Title:',
+        '(称号なし)': '(no title)',
+        '相手カラー塗り替え': 'Repaint enemy color',
+        '現在の割合': 'Current share',
+        '今週はまだ集計できるデータがありません': 'No data to tally this week yet',
+        '獲得': 'Earned',
+        '劣勢2倍': '2x when behind',
+        '開拓': 'Claimed',
+        '奪還': 'Reclaimed',
+        '+10 / マス': '+10 / tile',
+        '+20 / マス': '+20 / tile',
+        '劣勢 (陣地40%以下)': 'Behind (40% or less)',
+        '10〜29マス': '10–29 tiles',
+        '30〜49マス': '30–49 tiles',
+        '50マス以上': '50+ tiles',
+        '+200〜500 COIN / 日': '+200–500 COIN / day',
+        '白黒歩行陣取り・完全自律開発プロジェクト': 'Black & white territory walking · self-built',
+        'スポンサー動画を再生中...': 'Playing sponsor video...',
+        '+500 COIN を受け取る': 'Claim +500 COIN',
+        '新シーズン開幕！あなたの配属チーム': 'New season! Your team',
+        'のシーズンが始まりました。陣地は初期化され、陣営は毎週月曜のシーズン更新で黒・白が抽選し直されます。街を歩いて新たな陣地を開拓しましょう！':
+            ' season has begun. All tiles are reset, and Black/White are redrawn every Monday. Walk the city and claim new ground!',
+        '新シーズンを開始する': 'Start the new season',
+
+        /* 属性（tooltip / 読み上げ） */
+        'コイン・ショップを開く': 'Open shop',
+        'マーキングを再開': 'Resume marking',
+        'タップでマーキングを再開': 'Tap to resume marking',
+        '地図を拡大': 'Zoom in',
+        '拡大 (+)': 'Zoom in (+)',
+        '地図を縮小': 'Zoom out',
+        '縮小 (-)': 'Zoom out (-)',
+        'マーキング ON / OFF を切り替え': 'Toggle marking',
+        'マーキング: ON（タップで一時停止）': 'Marking: ON (tap to pause)',
+        'マーキング: 停止中（タップで再開）': 'Marking: paused (tap to resume)',
+        '現在地に戻る': 'Back to my location',
+        '省電力モード OFF（タップで ON）': 'Power saving OFF (tap for ON)',
+        '省電力モード: OFF（タップで ON）': 'Power saving: OFF (tap for ON)',
+        '省電力モード: ON（タップで OFF）': 'Power saving: ON (tap for OFF)',
+        '引き継ぎコードを入力': 'Enter transfer code',
+        '未設定時はユーザーIDで表示': 'Shows your ID if unset',
+
+        /* ---------------- GPS・位置情報 ---------------- */
+        'GPS: 測位中': 'GPS: locating',
+        'GPS: 測位中...': 'GPS: locating...',
+        'GPS: マーキング停止中': 'GPS: marking paused',
+        'GPS: マーキング待機': 'GPS: marking idle',
+        'GPS: 仮想散歩中': 'GPS: virtual walk',
+        'GPS: 拒否': 'GPS: denied',
+        'GPS: 圏外': 'GPS: no signal',
+        'GPS: タイムアウト': 'GPS: timeout',
+        'GPS: エラー': 'GPS: error',
+        'GPS: 測位できません': 'GPS: unavailable',
+        'GPS: 非対応': 'GPS: unsupported',
+        'GPS: 簡易測位': 'GPS: coarse fix',
+        'GPS: 簡易測位中': 'GPS: coarse fix...',
+        '位置情報を取得できませんでした': 'Could not get your location',
+        '屋外や窓際で「現在地」ボタンを押してみてください': 'Try the current-location button outdoors or by a window',
+        '現在地の精度が低いため陣地は塗りません': 'Location too imprecise, so no tiles claimed',
+        'Wi-Fi につなぐか、屋外で「現在地」ボタンを押してください': 'Join Wi-Fi or press current-location outdoors',
+        '簡易測位に切り替えました': 'Switched to coarse location',
+        '衛星電波が届かないため、Wi-Fi・基地局から位置を推定します': 'No satellite signal, so position comes from Wi-Fi and cell towers',
+        '画面を消灯しても陣地を塗り続けます': 'Keeps claiming tiles with the screen off',
+
+        /* ---------------- マーキング・省電力 ---------------- */
+        'マーキング ON（タップで一時停止）': 'Marking ON (tap to pause)',
+        'マーキング停止中（タップで再開）': 'Marking paused (tap to resume)',
+        'マーキングを一時停止しました': 'Marking paused',
+        'マーキングを再開しました': 'Marking resumed',
+        '停止中': 'OFF',
+        '省電力モードを ON にしました': 'Power saving ON',
+        '省電力モードを OFF にしました': 'Power saving OFF',
+        '省電力モード ON（タップで OFF）': 'Power saving ON (tap for OFF)',
+
+        /* ---------------- スキン・背景地図 ---------------- */
+        'SKIN: ネオン': 'SKIN: Neon',
+        'SKIN: ゴールド': 'SKIN: Gold',
+        'SKIN: クリムゾン': 'SKIN: Crimson',
+        'SKIN: サクラ': 'SKIN: Sakura',
+        'SKIN: レトロ': 'SKIN: Retro',
+        'SKIN: サイバー': 'SKIN: Cyber',
+        'SKIN: モノトーン': 'SKIN: Monotone',
+        'SWAP: Whiteへ切替': 'SWAP: to White',
+        'SWAP: Blackへ切替': 'SWAP: to Black',
+        '通常 (陣地40%以下で2倍発動)': 'Normal (2x under 40%)',
+        '劣勢逆転ボーナス発動中 (コイン2倍)': 'Comeback bonus active (2x coins)',
+        '劣勢逆転ボーナス発動！': 'Comeback bonus!',
+
+        /* ---------------- 引き継ぎ ---------------- */
+        'このコードはサーバーに登録済みです。機種変更時にこのコードを新しい端末で入力してください。':
+            'This code is registered. Enter it on your new phone when you switch.',
+        'サーバーとの準備が整い次第、コードの登録は自動で行われます。端末内のデータは保持されます。':
+            'The code registers automatically once the server is ready. Local data stays.',
+        'オフラインのため、コードのサーバー登録は通信回復後に自動で行われます。':
+            'Offline: the code registers automatically when the connection returns.',
+        '初回のプレイ（オンライン）後にコードがサーバーへ登録されます。':
+            'The code registers after your first online play.',
+        'コードのサーバー登録を確認できませんでした。通信状況をご確認ください。':
+            'Could not confirm the code on the server. Check your connection.',
+        '引き継ぎコードをコピーしてください:': 'Copy your transfer code:',
+        'アプリを再起動します': 'Restarting the app',
+        '引き継ぎコードを入力してください': 'Enter a transfer code',
+        '引き継ぎコードは英数字6〜10文字です': 'Transfer codes are 6–10 letters or digits',
+        'このコードはこの端末自身のものです': "That is this device's own code",
+        '引き継ぎ機能を利用できません（アプリを最新版に更新してください）': 'Transfer unavailable (update the app)',
+        'オフラインのため引き継ぎできません。通信できる場所でお試しください':
+            'Offline, so transfer is unavailable. Try where you have signal.',
+        'ただいま引き継ぎをご利用いただけません。時間をおいて、もう一度お試しください':
+            'Transfer is unavailable right now. Try again later.',
+        'そのコードは見つかりませんでした。コードをご確認ください（初回はオンラインで一度プレイすると登録されます）':
+            'Code not found. Check it (it registers after one online play).',
+        '引き継ぎに失敗しました。通信状況をご確認のうえ、もう一度お試しください':
+            'Transfer failed. Check your connection and try again.',
+        '引き継ぎデータを読み取れませんでした': 'Could not read the transfer data',
+        '新シーズンの配属プレビュー（実際のチームは変わりません）': 'New season preview (team will not change)',
+
+        /* ---------------- シェア・招待（本文） ---------------- */
+        'テリトリーウォーク': 'TERRITORY WALK',
+        'TERRITORY WALK - 白黒歩行陣取り': 'TERRITORY WALK - Walk & Claim',
+        'テリトリーウォーク 今週の戦果': 'TERRITORY WALK weekly stats',
+        'テリトリーウォーク 今週の戦況': 'TERRITORY WALK weekly battle',
+        '街を歩いて白黒の陣地を奪い合う「テリトリーウォーク」':
+            'TERRITORY WALK - claim black and white ground by walking',
+        '招待コードをコピーしてください:': 'Copy your invite code:',
+        '招待コードを入力してください': 'Enter an invite code',
+        '無効な招待コードです (英数6文字)': 'Invalid invite code (6 letters or digits)',
+        '自分自身の招待コードは利用できません': 'You cannot use your own invite code',
+        'Xシェアボーナス': 'X share bonus',
+        'Xシェア画面を開きました (本日のボーナスは獲得済みです)': 'Opened X share (today’s bonus already claimed)',
+        '本日獲得済み': 'Claimed today',
+        '本日獲得済み (明日またシェアできます)': 'Claimed today (share again tomorrow)',
+        'Xで現在の戦績をシェア (+30 COIN)': 'Share my stats on X (+30 COIN)',
+        '購入の復元 (Restore Purchases)': 'Restore Purchases',
+        '今すぐ週間陣地ポスターを書き出し': 'Export this week’s poster now',
+        '検索に失敗しました。時間をおいて再試行してください。': 'Search failed. Try again in a moment.',
+        '右下の現在地ボタンを押すといつでもGPS位置へ復帰できます':
+            'The current-location button (bottom right) returns you to GPS anytime',
+
+        /* ---------------- コイン理由・購入 ---------------- */
+        '動画リワード (Ad-Free スキップ)': 'Video reward (Ad-Free skip)',
+        'AdMob動画リワード': 'AdMob video reward',
+        '動画広告リワード': 'Video ad reward',
+        '外部動画広告リワード': 'External video ad reward',
+        '友達招待ボーナス': 'Friend invite bonus',
+        '通常ステップ': 'Normal step',
+        '歩行レジェンド (+30 COIN)': 'Walking Legend (+30 COIN)',
+        '散歩マスター (+20 COIN)': 'Stroll Master (+20 COIN)',
+        '歩行ブースト (+10 COIN)': 'Walk Boost (+10 COIN)',
+        '8.33 コイン/円': '8.33 coins/¥',
+        '9.00 コイン/円': '9.00 coins/¥',
+        '9.33 コイン/円': '9.33 coins/¥',
+        '10.00 コイン/円': '10.00 coins/¥',
+        'コイン購入や動画視聴で獲得できます': 'Buy coins or watch a video to earn more',
+        '動画リワード獲得！': 'Video reward!',
+        '白組': 'White',
+        '黒組': 'Black',
+        'ON（毎週月曜9時・無音）': 'ON (Mon 9:00 JST · silent)',
+        'Proサポーター機能が有効になりました！限定スキンとポスター出力をご利用いただけます。':
+            'Pro Supporter is active. Limited skins and poster export are unlocked.',
+        '無効なコードです。正しいアクティベーションコードを入力してください。':
+            'Invalid code. Enter a valid activation code.',
+        '+500 COIN を即時獲得しました': '+500 COIN instantly',
+        '【Ad-Free特典】動画スキップ！': 'Ad-Free: video skipped!',
+        '【購入完了】広告完全非表示パス': 'Purchased! Ad-Free Pro',
+        '【ポスター保存】 週間陣地ポスターの書き出しはPro機能またはチケット（30 COIN）が必要です。 ショップでチケットを入手しますか？':
+            'Poster\nWeekly poster export needs Pro or a ticket (30 COIN).\nGet a ticket in the shop?',
+        'My weekly conquest! #テリウォーク #テリトリーウォーク #TerritoryWalk':
+            'My weekly conquest! #TerritoryWalk',
+        'Created for お絵描き楽しも委員会': 'Created for お絵描き楽しも委員会',
+        '前回のデータを復元しました': 'Restored your previous data',
+        'アプリを削除しても同じユーザーIDで続けられます': 'Same user ID even after reinstalling',
+        '塗り対象なし': 'Nothing to claim',
+        '勝利陣営！': 'Victory!',
+        '敗北陣営...': 'Defeat...',
+        '引き分け！': 'Draw!',
+
+        /* ---------------- ショップUI小物 ---------------- */
+        '適用する': 'Apply',
+        'セット': 'Set',
+        '有効': 'Active',
+        'コード入力': 'Enter code',
+        '確認': 'Check',
+        '適用済み': 'Applied',
+        '自陣マス': 'Your tiles',
+        '相手陣マス': 'Enemy tiles',
+        '移動 →': 'Go →',
+        '遠隔地閲覧中': 'Viewing remotely',
+        'Proサポーター': 'Pro Supporter',
+        '＋広告非表示': '+ Ad-free',
+        '永久Ad-Free特典': 'Lifetime Ad-Free',
+        'スタンダードパック（¥500）以上の購入でも自動付帯': 'Included with Standard pack (¥500) and up',
+        '画面下部バナー広告を完全消去 ＆動画リワード待ち受け不要': 'No bottom banner, no video wait',
+        '全スキン解放・ポスター無制限・限定バッジ': 'All skins, unlimited posters, limited badge',
+        '今週': 'this week',
+        '先週': 'last week',
+        '検索中...': 'Searching...',
+        '該当する場所が見つかりませんでした': 'No matching places found',
+        'ポケット歩行で 0 マスを開拓しました': 'Pocket walk claimed 0 tiles'
+
+    };
+
+    /** メッセージ内に埋め込まれた日本語の名前（スキン名・称号名など）を英語にする */
+    function nameEn(value) {
+        const key = String(value == null ? '' : value).trim();
+        return Object.prototype.hasOwnProperty.call(messages, key) ? messages[key] : key;
+    }
+
+    /** 数字やユーザー入力を含む文言（完全一致の後に上から順に試す） */
+    const patterns = [
+        // 週・時間
+        [/^リセットまで: (\d+)時間(\d+)分(\d+)秒$/, 'Resets in: $1h $2m $3s'],
+        [/^リセットまで: 計算中\.\.\.$/, 'Resets in: calculating...'],
+        [/^リセット中\.\.\.$/, 'Resetting...'],
+        [/^リワード付与まで: (\d+)秒$/, 'Reward in: $1s'],
+        [/^リワード付与まで: 5秒$/, 'Reward in: 5s'],
+        [/^視聴完了！$/, 'Done!'],
+        [/^視聴完了$/, 'Done'],
+        [/^リワードの準備が整いました！$/, 'Reward ready!'],
+
+        // マス数・順位・人数
+        [/^([\d,]+) マス$/, '$1 tiles'],
+        [/^([\d,]+)マス$/, '$1 tiles'],
+        [/^([\d,]+)マス同期待ち$/, '$1 tiles queued'],
+        [/^黒 ([\d,]+)マス ÷ 合計 ([\d,]+)マス = (\d+)%$/, 'Black $1 ÷ $2 tiles = $3%'],
+        [/^([\d,.]+) m² \(東京ドーム約 ([\d.]+)個分\)$/, '$1 m² (≈ $2 Tokyo Domes)'],
+        [/^([\d,]+)位 \(([\d,]+)マス\)$/, '#$1 ($2 tiles)'],
+        [/^([\d,]+)位$/, '#$1'],
+        [/^1日$/, '1 day'],
+        [/^([\d,]+)日$/, '$1 days'],
+        [/^([\d,]+)日目$/, 'Day $1'],
+        [/^(\d+)勝 (\d+)敗 (\d+)分$/, '$1W $2L $3D'],
+        [/^(\d+)勝 (\d+)敗$/, '$1W $2L'],
+        [/^自分 (黒|白) ([\d,]+)マス・勝利$/, (_m, team, tiles) => `You ${cleanTeam(team)} · ${tiles} tiles · won`],
+        [/^自分 (黒|白) ([\d,]+)マス・敗北$/, (_m, team, tiles) => `You ${cleanTeam(team)} · ${tiles} tiles · lost`],
+        [/^自分 (黒|白) ([\d,]+)マス・引き分け$/, (_m, team, tiles) => `You ${cleanTeam(team)} · ${tiles} tiles · draw`],
+        [/^(.+W\d+) \(現在\)$/, '$1 (current)'],
+        [/^(.+) の対戦データはありません$/, 'No battle data for $1'],
+
+        // 同期・送信
+        [/^オフライン ([\d,]+)マス未送信$/, 'Offline · $1 tiles unsent'],
+        [/^同期中 ([\d,]+)マス$/, 'Syncing $1 tiles'],
+        [/^([\d,]+)件登録中（端末内のみ）$/, '$1 zones (this device only)'],
+        [/^オフライン分 ([\d,]+) マスを同期しました$/, 'Synced $1 offline tiles'],
+        [/^残り ([\d,]+) マスは次回再送します$/, '$1 tiles will retry next time'],
+        [/^仮想散歩 ON \/ (WHITE|BLACK)$/, 'Virtual walk ON / $1'],
+        [/^([A-Z]+) ([\d,]+) 獲得 \/ 送信待ち (\d+)$/, '$1 $2 claimed / $3 queued'],
+        [/^([\d,]+) は既に([A-Z]+) \/ 送信待ち (\d+)$/, '$1 already $2 / $3 queued'],
+
+        // ログイン
+        [/^連続ログイン (\d+)日目ボーナス$/, 'Login streak day $1 bonus'],
+        [/^DAILY BONUS: 連続ログイン (\d+)日目達成！$/, 'DAILY BONUS: day $1 login streak!'],
+
+        // GPS・省電力
+        [/^測位の更新間隔を (\d+)m に広げます$/, 'Location updates every $1 m'],
+        [/^測位の更新間隔を (\d+)m に戻します$/, 'Location updates back to $1 m'],
+        [/^更新間隔 (\d+)m・静止中は (\d+)m まで無視$/, 'Updates $1 m · ignores moves under $2 m'],
+        [/^更新間隔 (\d+)m・電池を節約$/, 'Updates $1 m · saves battery'],
+
+        // チーム配属・引き継ぎ
+        [/^引き継ぎコード \[(.+)\] をコピーしました$/, 'Transfer code [$1] copied'],
+        [/^引き継ぎが完了しました（(.+)陣営）。アプリを再起動して反映します$/, 'Transfer complete ($1 team). Restarting to apply'],
+        [/^White（白）$/, 'White'],
+        [/^Black（黒）$/, 'Black'],
+
+        // ショップ・コイン
+        [/^【ショップ】 「(.+)」を ([\d,]+) コインで解放しますか？$/, (_m, name, cost) => `Shop\nUnlock "${nameEn(name)}" for ${cost} coins?`],
+        [/^【ショップ】 背景地図「(.+)」を ([\d,]+) コインで解放しますか？$/, (_m, name, cost) => `Shop\nUnlock map "${nameEn(name)}" for ${cost} coins?`],
+        [/^【コイン不足】 あと ([\d,]+) コイン足りません。 ショップを開いてコイン購入や動画視聴で獲得しますか？$/,
+            'Not enough coins — $1 short.\n\nOpen the shop to buy coins or watch a video?'],
+        [/^あと ([\d,]+) コイン足りません$/, '$1 coins short'],
+        [/^\+([\d,]+) COIN 獲得 \((.+)\)$/, '+$1 COIN ($2)'],
+        [/^-([\d,]+) COIN: (.+) を購入しました$/, '-$1 COIN: bought $2'],
+        [/^(.+) はすでに解放済みです$/, (_m, name) => `${nameEn(name)} is already unlocked`],
+        [/^テーマ解放＆適用: (.+)$/, (_m, name) => `Theme unlocked & applied: ${nameEn(name)}`],
+        [/^テーマ適用: (.+)$/, (_m, name) => `Theme applied: ${nameEn(name)}`],
+        [/^称号 \[(.+)\] はすでに獲得済みです$/, (_m, name) => `Title [${nameEn(name)}] already earned`],
+        [/^称号獲得＆セット: \[(.+)\]$/, (_m, name) => `Title earned & set: [${nameEn(name)}]`],
+        [/^称号セット: \[(.+)\]$/, (_m, name) => `Title set: [${nameEn(name)}]`],
+        [/^称号獲得: \[(.+)\]$/, (_m, name) => `Title earned: [${nameEn(name)}]`],
+        [/^称号を \[(.+)\] にセットしました$/, (_m, name) => `Title set to [${nameEn(name)}]`],
+        [/^ポスターチケットを1枚消費しました \(残り: (\d+)枚\)$/, 'Poster ticket used ($1 left)'],
+        [/^ポスターチケットを購入しました \(所持: (\d+)枚\)$/, 'Poster ticket bought ($1 owned)'],
+        [/^(.+)の購入特典としてバナー広告と動画待ちを解除$/, (_m, name) => `Removes the banner and video wait with ${nameEn(name)}`],
+        [/^背景地図を解放: (.+)$/, (_m, name) => `Map unlocked: ${nameEn(name)}`],
+        [/^背景地図設定: (.+)$/, (_m, name) => `Map: ${nameEn(name)}`],
+        [/^背景地図 \[(.+)\]$/, (_m, name) => `Map [${nameEn(name)}]`],
+        [/^称号 \[(.+)\]$/, (_m, name) => `Title [${nameEn(name)}]`],
+        [/^【購入完了】\+([\d,]+) COIN を獲得しました \((.+)\)$/, 'Purchased! +$1 COIN ($2)'],
+        [/^(.+) を獲得！$/, (_m, name) => `${nameEn(name)} unlocked!`],
+        [/^(.+) を獲得しました$/, (_m, name) => `${nameEn(name)} unlocked`],
+        [/^(.+) 購入$/, (_m, name) => `${nameEn(name)} purchase`],
+        [/^IAP購入: (.+)$/, 'IAP: $1'],
+        [/^現在地ピン: (.+)$/, (_m, name) => `Location pin: ${nameEn(name)}`],
+        [/^現在地エフェクト適用: (.+)$/, (_m, name) => `Pin effect applied: ${nameEn(name)}`],
+        [/^ステップアップ達成！(.+)$/, (_m, name) => `Step-up reached! ${nameEn(name)}`],
+        [/^本日の開拓 (\d+)マス突破！獲得コインが永久加算！$/, 'Today’s tiles passed $1! Coin bonus grows for good!'],
+        [/^マス開拓ボーナス \(\+([\d,]+) COIN\)$/, 'Tile bonus (+$1 COIN)'],
+        [/^(.+) 適用中 \(本日: ([\d,]+)マス\)$/, (_m, name, tiles) => `${nameEn(name)} active (today: ${tiles} tiles)`],
+        [/^劣勢2倍 \(\+(\d+) COIN\) ＋ 歩行ブースト \(\+(\d+) COIN\)$/, '2x behind (+$1 COIN) + walk boost (+$2 COIN)'],
+        [/^獲得コイン2倍 \(\+(\d+) COIN\)$/, '2x coins (+$1 COIN)'],
+        [/^広告非表示を解放しました$/, 'Ads removed'],
+
+        // Xシェア・招待
+        [/^招待コード \[(.+)\] をコピーしました$/, 'Invite code [$1] copied'],
+        [/^招待コードはすでに適用済みです \[(.+)\]$/, 'Invite code already used [$1]'],
+        [/^招待コード【(.+)】を適用しました！双方に \+1,000 COIN が付与されました$/,
+            'Invite code [$1] applied! +1,000 COIN for both of you'],
+        [/^(.+) の塗り状況を表示中$/, 'Showing $1’s tiles'],
+
+        // 検索・プライバシー
+        [/^指定地点: (.+)$/, 'Picked: $1'],
+        [/^半径 (\d+)m$/, 'Radius $1 m'],
+        [/^(.+)（半径(\d+)m）を登録しました$/, '$1 added (radius $2 m)'],
+        [/^(.+)を削除$/, 'Delete $1'],
+        [/^非表示ピンは最大(\d+)個までです$/, 'Up to $1 hidden zones'],
+        [/^この地点には登録できません$/, 'Cannot add this spot'],
+
+        // デバッグ
+        [/^・ローカルの陣地 ([\d,]+) マス（地図・保存データ）$/, '· Local tiles: $1 (map and cache)'],
+        [/^・未送信キュー ([\d,]+) 件（Outbox）$/, '· Send queue: $1 (outbox)'],
+        [/^・サーバー（Supabase）の当週 (.+) のうち、この端末が読み込んでいるマス$/,
+            '· Server (Supabase) tiles for week $1 loaded by this device'],
+        [/^ローカル ([\d,]+) マス＋サーバー ([\d,]+) 件を削除$/, 'Deleted $1 local tiles and $2 server rows'],
+        [/^ローカル ([\d,]+) マスを削除（サーバー削除は失敗）$/, 'Deleted $1 local tiles (server delete failed)'],
+        [/^ローカル ([\d,]+) マスを削除（サーバーはオフラインで未削除）$/, 'Deleted $1 local tiles (server offline)'],
+        [/^ローカル ([\d,]+) マスを削除$/, 'Deleted $1 local tiles'],
+
+        // 戦況詳細・履歴
+        [/^黒(\d+)% \/ 白(\d+)%$/, 'Black $1% / White $2%'],
+        [/^黒 ([\d,]+) \/ 白 ([\d,]+) マス$/, 'Black $1 / White $2 tiles'],
+        [/^(\d{4}-W\d{2}) (\d+)位$/, '$1 · #$2'],
+
+        // 検索
+        [/^\[(.+)\] を検索中\.\.\.$/, 'Searching "$1"...'],
+        [/^「(.+)」に一致する場所が見つかりませんでした$/, 'No places found for "$1"'],
+
+        // 歩行・シェア文面
+        [/^ポケット歩行で ([\d,]+) マスを開拓しました$/, 'Pocket walk claimed $1 tiles'],
+        [/^今週の戦果：([\d,]+)マス開拓（(.+)）$/, 'This week: $1 tiles ($2)'],
+        [/^今週の順位は(.+)位！$/, 'Rank #$1 this week!'],
+        [/^今週はここから参戦（(.+)）$/, 'Joined from here ($1)'],
+        [/^私は(.+)で ([\d,]+)マス貢献$/, 'I added $2 tiles for $1'],
+        [/^(.+)で参戦中$/, 'Fighting for $1'],
+        [/^今週の戦況：黒 (\d+)%（([\d,]+)マス）vs 白 (\d+)%（([\d,]+)マス）$/,
+            'This week: Black $1% ($2 tiles) vs White $3% ($4 tiles)'],
+        [/^(.+W\d+) の対戦が決着しました。タップして結果を見る$/, 'Week $1 has ended. Tap to see the result.'],
+        [/^歩行陣取りで現在 ([\d,]+) マス開拓中！今週は【(.+)】陣営で白熱バトル！一緒に歩いて陣地を奪い合おう！ 招待コード: (.+)$/,
+            (_m, tiles, team, code) => `I'm at ${tiles} tiles in TERRITORY WALK! This week I fight for ${cleanTeam(team)}. Walk with me and take the map!\nInvite code: ${code}`],
+        [/^リアル歩行陣取り「テリトリーウォーク」で白黒の陣地を奪い合おう！ 招待コード【(.+)】を入力すると \+1,000 COIN プレゼント！$/,
+            'Claim black and white ground in TERRITORY WALK, the real-world walking game!\nEnter invite code [$1] for +1,000 COIN!'],
+        [/^【TERRITORY WALK】前週シーズン決着！ 所属: (.+)チーム \((.+)\) 最終制圧比率: Black (\d+)% vs White (\d+)% 個人開拓貢献: ([\d,]+)マス 街を歩いて白黒陣地を奪い合おう！ 招待コード: (.+)$/,
+            (_m, team, outcome, bp, wp, tiles, code) => `TERRITORY WALK - last week's season is done!\nTeam: ${cleanTeam(team)} (${outcome})\nFinal map: Black ${bp}% vs White ${wp}%\nMy tiles: ${tiles}\nWalk the city and claim black and white ground!\nInvite code: ${code}`],
+
+        // ショップ小物
+        [/^所持: ([\d,]+)枚$/, 'Owned: $1'],
+        [/^コード: (.+)$/, 'Code: $1']
+    ];
+
+    /** 文全体を置き換えるHTML（タグをまたぐ文だけに使う） */
+    const html = {};
+
+    /** 翻訳しない固有名詞・ハッシュタグ（英語文字列に残ってよい日本語） */
+    const allowJapanese = ['お絵描き楽しも委員会', 'テリウォーク', 'テリトリーウォーク', 'しょうだい'];
+
+    return { messages, patterns, html, allowJapanese };
+});

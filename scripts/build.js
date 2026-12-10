@@ -25,6 +25,8 @@ const ASSETS_TO_COPY = [
     'terms.html',
     'support.html',
     'style.css',
+    'i18n-en.js',
+    'i18n.js',
     'permission.js',
     'startup-gate.js',
     'debug-tools.js',

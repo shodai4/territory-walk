@@ -119,9 +119,15 @@ function resolveStationarySkipDistance(powerSaveMode) {
 
 /** addWatcher へ渡すオプション一式（存在するキーだけを載せる） */
 function buildBackgroundGeolocationOptions(powerSaveMode) {
-    return Object.assign({}, BACKGROUND_GEOLOCATION_OPTIONS, {
+    const options = Object.assign({}, BACKGROUND_GEOLOCATION_OPTIONS, {
         distanceFilter: resolveDistanceFilter(powerSaveMode === true)
     });
+    // 英語端末では、iOSの青いバックグラウンド表示に出る文言も英語にする（i18n.js 未読込なら原文）
+    if (typeof twTranslate === 'function') {
+        options.backgroundMessage = twTranslate(options.backgroundMessage);
+        options.backgroundTitle = twTranslate(options.backgroundTitle);
+    }
+    return options;
 }
 
 /**

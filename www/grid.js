@@ -93,21 +93,50 @@ const MACRO_FILL_OPACITY = 0.2;
 const MACRO_STROKE_OPACITY = 0.06;
 const MACRO_STROKE_WEIGHT = 0.5;
 
+// 日本時間の固定オフセット（DSTなし）。端末のタイムゾーンに依存させないための基準。
+const TW_JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const TW_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
 /**
  * Asia/Tokyo の ISO 週（例: 2026-W47）。
  * SupabaseManager が無い場面（テスト・オフライン）でも初期配置を同じ色にするために使う。
+ *
+ * 端末のタイムゾーン・ロケールに依存しないよう、UTCエポック + 9時間で
+ * JST の壁時計を作り、UTCのゲッターだけで計算する（旧実装の toLocaleString 解析を廃止）。
  */
 function isoWeekIdJst(date = new Date()) {
-    const jstString = date.toLocaleString('en-US', { timeZone: 'Asia/Tokyo' });
-    const jstDate = new Date(jstString);
-    const target = new Date(jstDate.valueOf());
-    const dayNum = (jstDate.getDay() + 6) % 7; // Monday = 0
-    target.setDate(target.getDate() - dayNum + 3);
-    const firstThursday = new Date(target.getFullYear(), 0, 4);
-    const firstThursdayDayNum = (firstThursday.getDay() + 6) % 7;
-    firstThursday.setDate(firstThursday.getDate() - firstThursdayDayNum + 3);
-    const weekNum = Math.round(((target - firstThursday) / 86400000 - 3) / 7) + 1;
-    return `${target.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
+    const ms = (date instanceof Date ? date.getTime() : Number(date)) + TW_JST_OFFSET_MS;
+    const jst = new Date(ms);
+    const daysSinceMonday = (jst.getUTCDay() + 6) % 7; // 月曜=0 … 日曜=6
+    // ISO週は「その週の木曜が属する年」で決まる
+    const thursday = new Date(Date.UTC(
+        jst.getUTCFullYear(),
+        jst.getUTCMonth(),
+        jst.getUTCDate() - daysSinceMonday + 3
+    ));
+    const year = thursday.getUTCFullYear();
+    const jan4 = new Date(Date.UTC(year, 0, 4));
+    const jan4Day = (jan4.getUTCDay() + 6) % 7;
+    const week1Monday = Date.UTC(year, 0, 4 - jan4Day);
+    const weekNum = Math.floor((thursday.getTime() - week1Monday) / TW_WEEK_MS) + 1;
+    return `${year}-W${String(weekNum).padStart(2, '0')}`;
+}
+
+/**
+ * 次の週次リセット（月曜 00:00 JST）のエポックms。
+ * カウントダウン表示を端末のローカル時刻から切り離すために使う。
+ */
+function nextWeeklyResetAt(date = new Date()) {
+    const nowMs = date instanceof Date ? date.getTime() : Number(date);
+    const jst = new Date(nowMs + TW_JST_OFFSET_MS);
+    const daysSinceMonday = (jst.getUTCDay() + 6) % 7;
+    let at = Date.UTC(
+        jst.getUTCFullYear(),
+        jst.getUTCMonth(),
+        jst.getUTCDate() - daysSinceMonday
+    ) - TW_JST_OFFSET_MS;
+    while (at <= nowMs) at += TW_WEEK_MS;
+    return at;
 }
 
 /**
@@ -1486,6 +1515,7 @@ if (typeof module !== 'undefined' && module.exports) {
         deterministicBlockTeam,
         deterministicMacroTeam,
         isoWeekIdJst,
+        nextWeeklyResetAt,
         displayModeForZoom,
         zoomThresholds,
         TILE_FILL_OPACITY,

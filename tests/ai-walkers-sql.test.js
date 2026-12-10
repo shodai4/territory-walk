@@ -276,7 +276,8 @@ test('AIウォーカー: tile_id は grid.js の getMeshId() と同じ形式', (
 });
 
 test('AIウォーカー: week_id は grid.js と同じ JST・月曜はじまりの YYYY-Www', () => {
-    assert.match(GRID, /AT TIME ZONE|timeZone: 'Asia\/Tokyo'|timeZone: "Asia\/Tokyo"/);
+    assert.match(GRID, /TW_JST_OFFSET_MS = 9 \* 60 \* 60 \* 1000/, 'JST固定オフセット（UTC+9）で計算する');
+    assert.doesNotMatch(GRID, /toLocaleString\('en-US', \{ timeZone/, '端末ロケール依存の日時解析を使わない');
     assert.ok(WEEK_BODY, 'iso_week_id をこのファイルでも定義している（weekly_maintenance 未実行でも動く）');
     assert.match(WEEK_BODY, /AT TIME ZONE 'Asia\/Tokyo'/);
     assert.match(WEEK_BODY, /IYYY-"W"IW/, 'ISO週・週番号は常に2桁（JS の padStart(2, "0") と同じ）');

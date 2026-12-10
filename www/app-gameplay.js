@@ -695,8 +695,6 @@ class TerritoryWalkAppGameplay extends TerritoryWalkAppTracking {
 
         const updateTimer = () => {
             const now = new Date();
-            const jstString = now.toLocaleString('en-US', { timeZone: 'Asia/Tokyo' });
-            const jst = new Date(jstString);
 
             // Compute current ISO week
             const weekId = this.supabaseManager ? this.supabaseManager.getCurrentWeekId() : null;
@@ -712,14 +710,20 @@ class TerritoryWalkAppGameplay extends TerritoryWalkAppTracking {
             }
             if (weekId) this.countdownWeekId = weekId;
 
-            // Next Monday 00:00 JST
-            const nextMonday = new Date(jst);
-            const day = jst.getDay(); // 0 is Sunday, 1 is Monday
-            const daysUntilMonday = ((8 - day) % 7) || 7;
-            nextMonday.setDate(jst.getDate() + daysUntilMonday);
-            nextMonday.setHours(0, 0, 0, 0);
+            // Next Monday 00:00 JST（UTCエポック基準。端末のタイムゾーンに依存しない）
+            const nextMondayMs = typeof nextWeeklyResetAt === 'function'
+                ? nextWeeklyResetAt(now)
+                : (function nextResetFallback(ms) {
+                    const JST = 9 * 60 * 60 * 1000;
+                    const WEEK = 7 * 24 * 60 * 60 * 1000;
+                    const jst = new Date(ms + JST);
+                    const sinceMonday = (jst.getUTCDay() + 6) % 7;
+                    let at = Date.UTC(jst.getUTCFullYear(), jst.getUTCMonth(), jst.getUTCDate() - sinceMonday) - JST;
+                    while (at <= ms) at += WEEK;
+                    return at;
+                }(now.getTime()));
 
-            const diffMs = nextMonday - jst;
+            const diffMs = nextMondayMs - now.getTime();
             if (diffMs <= 0) {
                 if (countdownEl) countdownEl.textContent = 'リセット中...';
                 return;
