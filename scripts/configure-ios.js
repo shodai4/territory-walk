@@ -136,6 +136,15 @@ const CONFIG_ENTRIES = [
         mode: 'presence'
     },
     {
+        // App Store の「言語」欄は、ストアのメタデータではなくアプリ本体（バイナリ）が
+        // 宣言しているローカライズから出る。Capacitor のテンプレートは en だけで
+        // 生成されるため、日本語版なのに「言語: 英語」と表示されていた（2026-12-14判明）。
+        // ja と en を明示して「日本語、英語」と出るようにする。
+        key: 'CFBundleLocalizations',
+        value: '<array>\n\t\t<string>ja</string>\n\t\t<string>en</string>\n\t</array>',
+        mode: 'value'
+    },
+    {
         // 輸出コンプライアンス。Apple の暗号化を使うだけで「非免除」ではないため false。
         // これを Info.plist に入れておくと、TestFlight のビルドが
         // 「輸出コンプライアンスがありません」で保留にならず自動配信される。
@@ -619,6 +628,100 @@ function applyKeychainPlugin(targets = {}) {
 }
 
 /* ------------------------------------------------------------------ *
+ * 星のお願い（iOS 標準の評価依頼）プラグイン
+ *   ios-plugins/tw-review/ のローカル Pod を Podfile に1行追加し、
+ *   packageClassList へ TWReviewPlugin を追記する。
+ *   出すかどうかの最終判断は OS が持つ（年3回など）。JS 側の間引きは review.js。
+ *   どちらも冪等（何度実行しても重複しない）。
+ * ------------------------------------------------------------------ */
+
+const REVIEW_POD_NAME = 'TWReview';
+const REVIEW_POD_PATH = '../../ios-plugins/tw-review';
+const REVIEW_POD_LINE = `pod '${REVIEW_POD_NAME}', :path => '${REVIEW_POD_PATH}'`;
+const REVIEW_PLUGIN_CLASS = 'TWReviewPlugin';
+
+/**
+ * Podfile にローカル Pod（TWReview）を追加する（純粋関数）。
+ * @returns {{content:string, modified:boolean, added:boolean}}
+ */
+function configurePodfileReview(input) {
+    const source = String(input == null ? '' : input);
+    if (new RegExp(`pod ['"]${REVIEW_POD_NAME}['"]`).test(source)) {
+        return { content: source, modified: false, added: false };
+    }
+
+    const anchor = /^([ \t]*)capacitor_pods[ \t]*$/m;
+    if (anchor.test(source)) {
+        const content = source.replace(anchor, (match, indent) => `${match}\n${indent}${REVIEW_POD_LINE}`);
+        return { content, modified: true, added: true };
+    }
+
+    const target = /^([ \t]*)target ['"]App['"] do[ \t]*$/m;
+    if (target.test(source)) {
+        const content = source.replace(target, (match, indent) => `${match}\n${indent}${REVIEW_POD_LINE}`);
+        return { content, modified: true, added: true };
+    }
+
+    return { content: source, modified: false, added: false };
+}
+
+/** Podfile に TWReview が入っているかを点検する */
+function verifyPodfileReview(content) {
+    if (!new RegExp(`pod ['"]${REVIEW_POD_NAME}['"]`).test(String(content == null ? '' : content))) {
+        return [`Podfile に ${REVIEW_POD_NAME} の pod 行がありません`];
+    }
+    return [];
+}
+
+/**
+ * 実ファイルに Pod 行とプラグイン登録を適用する。存在しないファイルは黙って飛ばす。
+ * @returns {Array<{file:string, action:string, detail?:string}>}
+ */
+function applyReviewPlugin(targets = {}) {
+    const podfilePath = targets.podfilePath || PODFILE_PATH;
+    const configPath = targets.configPath || CAPACITOR_CONFIG_PATH;
+    const results = [];
+
+    if (fs.existsSync(podfilePath)) {
+        try {
+            const before = fs.readFileSync(podfilePath, 'utf8');
+            const { content, modified, added } = configurePodfileReview(before);
+            if (modified) fs.writeFileSync(podfilePath, content, 'utf8');
+            const problems = verifyPodfileReview(content);
+            results.push({
+                file: path.basename(podfilePath),
+                action: problems.length > 0 ? 'failed' : (added ? 'added' : 'verified'),
+                detail: problems.length > 0 ? problems.join(' / ') : REVIEW_POD_LINE
+            });
+        } catch (err) {
+            results.push({ file: path.basename(podfilePath), action: 'failed', detail: err.message });
+        }
+    }
+
+    if (fs.existsSync(configPath)) {
+        try {
+            const before = fs.readFileSync(configPath, 'utf8');
+            const { content, modified, error } = configureCapacitorConfigContent(before, REVIEW_PLUGIN_CLASS);
+            if (error) {
+                results.push({ file: path.basename(configPath), action: 'failed', detail: error });
+            } else {
+                if (modified) fs.writeFileSync(configPath, content, 'utf8');
+                const problems = verifyCapacitorConfigContent(content, REVIEW_PLUGIN_CLASS);
+                results.push({
+                    file: path.basename(configPath),
+                    action: problems.length > 0 ? 'failed' : (modified ? 'registered' : 'verified'),
+                    detail: REVIEW_PLUGIN_CLASS
+                });
+            }
+        } catch (err) {
+            results.push({ file: path.basename(configPath), action: 'failed', detail: err.message });
+        }
+    }
+
+    return results;
+}
+
+/* ------------------------------------------------------------------ *
  * 表示名（InfoPlist.strings）ヘルパー
  * ------------------------------------------------------------------ */
 
@@ -793,6 +896,24 @@ function main() {
             }
         });
 
+        // 星のお願い（iOS 標準の評価依頼）: ローカル Pod + プラグイン登録
+        applyReviewPlugin().forEach((item) => {
+            switch (item.action) {
+                case 'added':
+                    console.log(`[iOS Config] ${item.file}: ${item.detail} を追記しました`);
+                    break;
+                case 'registered':
+                    console.log(`[iOS Config] ${item.file}: ${item.detail} を packageClassList に登録しました`);
+                    break;
+                case 'verified':
+                    console.log(`[iOS Config] ${item.file}: ${item.detail} を確認しました`);
+                    break;
+                default:
+                    console.warn(`[iOS Config] ${item.file}: 評価依頼プラグインの設定に失敗しました (${item.detail})`);
+                    process.exitCode = 1;
+            }
+        });
+
         const problems = verifyContent(fs.readFileSync(PLIST_PATH, 'utf8'));
         if (problems.length > 0) {
             problems.forEach((problem) => console.error(`[iOS Config] Verification failed: ${problem}`));
@@ -827,6 +948,12 @@ module.exports = {
     configureCapacitorConfigContent,
     verifyCapacitorConfigContent,
     applyKeychainPlugin,
+    REVIEW_POD_NAME,
+    REVIEW_POD_LINE,
+    REVIEW_PLUGIN_CLASS,
+    configurePodfileReview,
+    verifyPodfileReview,
+    applyReviewPlugin,
     configureContent,
     configureStringsContent,
     configurePodfileContent,
