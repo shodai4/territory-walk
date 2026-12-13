@@ -51,6 +51,7 @@ const ASSETS_TO_COPY = [
     'outbox.js',
     'privacy.js',
     'notifications.js',
+    'review.js',
     'watch-bridge.js',
     'poster.js',
     'pro.js',

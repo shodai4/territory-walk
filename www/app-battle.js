@@ -360,6 +360,14 @@ class TerritoryWalkAppBattle extends TerritoryWalkAppStats {
             modal.classList.add('hidden');
             const currentWeek = this.supabaseManager ? this.supabaseManager.getCurrentWeekId() : 'current';
             localStorage.setItem('tw_last_seen_week', currentWeek);
+            // 週次のシーズン結果を見終わった直後だけ、星のお願いを出す。
+            // （メニューから開いただけ・デバッグ表示では出さない）
+            if (this.resultAsksForReview) {
+                this.resultAsksForReview = false;
+                if (typeof askForReviewIfDue === 'function') {
+                    Promise.resolve(askForReviewIfDue()).catch(() => {});
+                }
+            }
         };
 
         if (closeBtn) closeBtn.addEventListener('click', closeModal);
@@ -497,6 +505,8 @@ class TerritoryWalkAppBattle extends TerritoryWalkAppStats {
         const modal = document.getElementById('weekly-result-modal');
         if (!modal) return;
         const skipRecord = !!(options && options.skipRecord);
+        // 閉じたときに星のお願いを出してよいか（週次の本物の結果のときだけ）
+        this.resultAsksForReview = !isManual && !skipRecord;
 
         const currentWeek = this.supabaseManager ? this.supabaseManager.getCurrentWeekId() : '2026-W46';
         const weekToShow = targetWeek || (isManual ? currentWeek : this.getPreviousWeekId(currentWeek));
