@@ -8,6 +8,7 @@
  *   4) 手動 SWAP は次の週明けまで保たれる
  *   5) 新シーズン通知は先週の結果表と重ならない（閉じてから出す・取りこぼしは次回起動で出す）
  *   6) 起動・復帰・月曜0時のカウントダウンから呼ばれる
+ *   7) 起動時の initTeam は既存の player_team_week を上書きせず、週明けの抽選は handleWeekChange に任せる
  *
  * 実行: npm test （node --test tests/）
  */
@@ -429,9 +430,10 @@ test('通知: デバッグのプレビューは PREVIEW を出し、実際の配
  * 5. 起動時の控えと配線
  * ------------------------------------------------------------------ */
 
-test('起動: initTeam は読んだチームを「今週の配属」として控える', async () => {
+test('起動: initTeam は前週の player_team_week を上書きせず保持する', async () => {
     const { app, storage } = createApp({
-        storage: { player_team: 'white', [TEAM_WEEK_KEY]: PREVIOUS_WEEK }
+        storage: { player_team: 'white', [TEAM_WEEK_KEY]: PREVIOUS_WEEK },
+        random: () => 0.9
     });
     app.teamDecisionModalShown = false;
     app.teamDecisionModal = null;
@@ -439,7 +441,47 @@ test('起動: initTeam は読んだチームを「今週の配属」として控
     await app.initTeam();
 
     assert.equal(app.currentTeam, 'white');
-    assert.equal(storage.getItem(TEAM_WEEK_KEY), CURRENT_WEEK, '旧版の控えも今週へそろえる');
+    assert.equal(storage.getItem(TEAM_WEEK_KEY), PREVIOUS_WEEK, '前週の配属週を今週へ上書きしない');
+});
+
+test('起動: 週明けは initTeam の後の handleWeekChange で再抽選される', async () => {
+    const { app, storage } = createApp({
+        storage: { player_team: 'white', [TEAM_WEEK_KEY]: PREVIOUS_WEEK },
+        random: () => 0.9
+    });
+    app.teamDecisionModalShown = false;
+    app.teamDecisionModal = null;
+    app.checkWeeklyResetResult = async () => false;
+
+    await app.initTeam();
+    assert.equal(app.currentTeam, 'white', 'initTeam の時点ではチームを変えない');
+    assert.equal(storage.getItem(TEAM_WEEK_KEY), PREVIOUS_WEEK);
+
+    await app.handleWeekChange();
+
+    assert.equal(app.currentTeam, 'black', '週明けの抽選で引き直される（乱数0.9=黒）');
+    assert.equal(storage.getItem('player_team'), 'black');
+    assert.equal(storage.getItem(TEAM_WEEK_KEY), CURRENT_WEEK, '抽選後に今週の配属として控える');
+});
+
+test('起動: 旧版（player_team_week 未保存）は initTeam で今週の配属として引き継ぐ', async () => {
+    const { app, storage } = createApp({
+        storage: { player_team: 'white' },
+        random: () => 0.9
+    });
+    app.teamDecisionModalShown = false;
+    app.teamDecisionModal = null;
+    app.checkWeeklyResetResult = async () => false;
+
+    await app.initTeam();
+
+    assert.equal(app.currentTeam, 'white');
+    assert.equal(storage.getItem(TEAM_WEEK_KEY), CURRENT_WEEK, '今週の配属として控え直す');
+
+    await app.handleWeekChange();
+
+    assert.equal(app.currentTeam, 'white', '引き継ぎ直後の週はいきなり陣営が変わらない');
+    assert.equal(storage.getItem('player_team'), 'white');
 });
 
 test('起動: 新規ユーザーの初回配属でも、配属週を控える', async () => {
