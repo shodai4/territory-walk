@@ -428,17 +428,23 @@ class TerritoryWalkAppCore {
 
     async initTeam() {
         let savedTeam = localStorage.getItem('player_team');
-        if (!savedTeam || (savedTeam !== 'white' && savedTeam !== 'black')) {
+        const initialAssignment = !savedTeam || (savedTeam !== 'white' && savedTeam !== 'black');
+        if (initialAssignment) {
             // 初回起動（新規ユーザー）: 人数の少ないチームへ自動配属。
             // 同数・オフライン・集計失敗は 50% ランダムにフォールバックする。
             savedTeam = await this.decideInitialTeam();
             localStorage.setItem('player_team', savedTeam);
         }
         this.currentTeam = savedTeam;
-        // いまのチームを「今週の配属」として控える。
-        // 旧版（player_team_week が無い端末）はいまのチームを今週の配属として引き継ぎ、
-        // 次の週から抽選し直す（起動直後にいきなり陣営が変わる驚きを避ける）。
-        this.stampTeamWeek(this.currentTeamWeekId());
+        // 初回配属か、旧版（player_team_week が無い端末）のときだけ、いまのチームを「今週の配属」として控える。
+        // 旧版はいまのチームを今週の配属として引き継ぎ、次の週から抽選し直す
+        // （起動直後にいきなり陣営が変わる驚きを避ける）。
+        // すでに player_team_week がある端末は上書きせず、直後の
+        // handleWeekChange() → applyWeeklyTeamReset() に週が変わったかの判定と抽選を任せる。
+        const teamWeekKey = (typeof TEAM_WEEK_STORAGE_KEY !== 'undefined') ? TEAM_WEEK_STORAGE_KEY : 'player_team_week';
+        if (initialAssignment || !localStorage.getItem(teamWeekKey)) {
+            this.stampTeamWeek(this.currentTeamWeekId());
+        }
         this.applyTheme();
         this.updateTeamStatusUI();
         // チーム決定画面が既に開いている場合（初回起動で通信を待たずに進んだ場合）は描き直す
